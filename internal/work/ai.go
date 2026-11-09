@@ -176,7 +176,7 @@ func (a *AI) process(ctx context.Context, job storage.AIJob) error {
 		}
 		return nil
 	}
-	raw, err := a.cfg.Call(ctx, prov, call)
+	raw, err := a.cfg.Call(providers.WithCallSource(ctx, providers.CallSource{ProjectID: job.ProjectID, Kind: job.Kind, JobID: job.ID}), prov, call)
 	if ctx.Err() != nil {
 		return ctx.Err() // stopping: recovery ends the attempt on the next start
 	}

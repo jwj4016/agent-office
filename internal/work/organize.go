@@ -48,7 +48,7 @@ func (in *Intake) ProposeOrg(ctx context.Context, projectID string) (storage.Org
 	if err != nil {
 		return storage.OrgProposal{}, err
 	}
-	raw, err := in.cfg.Call(ctx, prov, design.JSONCall{What: "조직 정비 AI", Prompt: prompt, Model: model, Schema: orgSchema(),
+	raw, err := in.cfg.Call(providers.WithCallSource(ctx, providers.CallSource{ProjectID: projectID, Kind: "organize"}), prov, design.JSONCall{What: "조직 정비 AI", Prompt: prompt, Model: model, Schema: orgSchema(),
 		Timeout: 10 * time.Minute, Answer: "질문하지 말고 주어진 정보로 쓰세요.",
 		OnEvent: func(ev providers.Event) error {
 			if ev.Kind == providers.KindUsage {

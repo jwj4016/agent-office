@@ -11,6 +11,7 @@ import (
 
 	"agent-office/internal/domain"
 	"agent-office/internal/engine"
+	"agent-office/internal/providers"
 	"agent-office/internal/storage"
 )
 
@@ -168,7 +169,7 @@ func (s *Service) draft(ctx context.Context, id string, in StoredInput, conn dom
 		fail(err)
 		return
 	}
-	raw, err := Run(ctx, prov, in.Model, BuildPrompt(in.Request, c, project))
+	raw, err := Run(providers.WithCallSource(ctx, providers.CallSource{ProjectID: in.ProjectID, Kind: "design"}), prov, in.Model, BuildPrompt(in.Request, c, project))
 	if err != nil {
 		fail(err)
 		return

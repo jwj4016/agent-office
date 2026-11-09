@@ -3400,6 +3400,140 @@ export namespace storage {
 	        this.CostUSD = source["CostUSD"];
 	    }
 	}
+	export class AICall {
+	    sequence: number;
+	    id: string;
+	    projectId: string;
+	    kind: string;
+	    title: string;
+	    runId: string;
+	    stepAttemptId: string;
+	    jobId: string;
+	    provider: string;
+	    model: string;
+	    status: string;
+	    error: string;
+	    promptChars: number;
+	    instructionChars: number;
+	    inputTokens: number;
+	    outputTokens: number;
+	    costUsd?: number;
+	    startedAt: string;
+	    endedAt: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new AICall(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.sequence = source["sequence"];
+	        this.id = source["id"];
+	        this.projectId = source["projectId"];
+	        this.kind = source["kind"];
+	        this.title = source["title"];
+	        this.runId = source["runId"];
+	        this.stepAttemptId = source["stepAttemptId"];
+	        this.jobId = source["jobId"];
+	        this.provider = source["provider"];
+	        this.model = source["model"];
+	        this.status = source["status"];
+	        this.error = source["error"];
+	        this.promptChars = source["promptChars"];
+	        this.instructionChars = source["instructionChars"];
+	        this.inputTokens = source["inputTokens"];
+	        this.outputTokens = source["outputTokens"];
+	        this.costUsd = source["costUsd"];
+	        this.startedAt = source["startedAt"];
+	        this.endedAt = source["endedAt"];
+	    }
+	}
+	export class AICallDetail {
+	    sequence: number;
+	    id: string;
+	    projectId: string;
+	    kind: string;
+	    title: string;
+	    runId: string;
+	    stepAttemptId: string;
+	    jobId: string;
+	    provider: string;
+	    model: string;
+	    status: string;
+	    error: string;
+	    promptChars: number;
+	    instructionChars: number;
+	    inputTokens: number;
+	    outputTokens: number;
+	    costUsd?: number;
+	    startedAt: string;
+	    endedAt: string;
+	    instructions: string;
+	    prompt: string;
+	    context: number[];
+	
+	    static createFrom(source: any = {}) {
+	        return new AICallDetail(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.sequence = source["sequence"];
+	        this.id = source["id"];
+	        this.projectId = source["projectId"];
+	        this.kind = source["kind"];
+	        this.title = source["title"];
+	        this.runId = source["runId"];
+	        this.stepAttemptId = source["stepAttemptId"];
+	        this.jobId = source["jobId"];
+	        this.provider = source["provider"];
+	        this.model = source["model"];
+	        this.status = source["status"];
+	        this.error = source["error"];
+	        this.promptChars = source["promptChars"];
+	        this.instructionChars = source["instructionChars"];
+	        this.inputTokens = source["inputTokens"];
+	        this.outputTokens = source["outputTokens"];
+	        this.costUsd = source["costUsd"];
+	        this.startedAt = source["startedAt"];
+	        this.endedAt = source["endedAt"];
+	        this.instructions = source["instructions"];
+	        this.prompt = source["prompt"];
+	        this.context = source["context"];
+	    }
+	}
+	export class AICallPage {
+	    calls: AICall[];
+	    hasMore: boolean;
+	
+	    static createFrom(source: any = {}) {
+	        return new AICallPage(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.calls = this.convertValues(source["calls"], AICall);
+	        this.hasMore = source["hasMore"];
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
 	export class AIJob {
 	    id: string;
 	    projectId: string;

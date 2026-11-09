@@ -255,7 +255,7 @@ func (in *Intake) process(ctx context.Context, r domain.Request, dc deskCall) er
 		}
 		return nil
 	}
-	raw, err := in.cfg.Call(ctx, prov, call)
+	raw, err := in.cfg.Call(providers.WithCallSource(ctx, providers.CallSource{ProjectID: r.ProjectID, Kind: "intake"}), prov, call)
 	if ctx.Err() != nil {
 		return ctx.Err() // stopping: recovery ends the attempt on the next start
 	}

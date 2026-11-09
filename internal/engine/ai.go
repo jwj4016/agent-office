@@ -231,7 +231,7 @@ func (e *Engine) launchAI(a *activeAttempt, n *domain.Node, snap domain.Assignme
 	a.mu.Lock()
 	a.folders = toolpolicy.Request{Workspace: req.Workspace, Writable: req.WritableDirs, Readable: req.ReadableDirs}
 	a.mu.Unlock()
-	session, err := prov.Start(e.ctx, req)
+	session, err := prov.Start(providers.WithCallSource(e.ctx, providers.CallSource{Title: n.Title}), req)
 	if err != nil {
 		fail(err)
 		return

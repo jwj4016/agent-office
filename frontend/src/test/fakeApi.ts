@@ -28,6 +28,8 @@ export const fakeApi = {
     exportProject: vi.fn(),
     chooseFolder: vi.fn(async (..._args: unknown[]) => ''),
     startAssist: vi.fn(), assists: vi.fn(async (..._args: unknown[]): Promise<unknown[]> => []), assist: vi.fn(), applyAssist: vi.fn(),
+    aiCalls: vi.fn(async (_projectId: string, _before?: number): Promise<{calls: unknown[]; hasMore: boolean}> => ({calls: [], hasMore: false})),
+    aiCallDetail: vi.fn(async (_projectId: string, _id: string): Promise<unknown> => ({})),
     aiActivity: vi.fn(async (..._args: unknown[]): Promise<{events: unknown[]; hasMore: boolean}> => ({events: [], hasMore: false})),
     discardAssist: ok(undefined), workflowDiagram: vi.fn(async (..._args: unknown[]) => ''), saveWorkflowDiagram: vi.fn(async (..._args: unknown[]) => ''),
     updateProject: vi.fn(async (p: unknown) => p),

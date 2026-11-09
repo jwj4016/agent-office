@@ -6,6 +6,14 @@ export function AIActivity(arg1, arg2, arg3, arg4) {
   return window['go']['main']['App']['AIActivity'](arg1, arg2, arg3, arg4);
 }
 
+export function AICallDetail(arg1, arg2) {
+  return window['go']['main']['App']['AICallDetail'](arg1, arg2);
+}
+
+export function AICalls(arg1, arg2) {
+  return window['go']['main']['App']['AICalls'](arg1, arg2);
+}
+
 export function AcceptCollab(arg1, arg2, arg3) {
   return window['go']['main']['App']['AcceptCollab'](arg1, arg2, arg3);
 }

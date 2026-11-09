@@ -3,7 +3,7 @@
 import * as Go from '../wailsjs/go/main/App';
 import {EventsOn} from '../wailsjs/runtime/runtime';
 import type {
-    ActionResult, ArtifactContent, Assignment, CheckReport, ConfirmResult, Connection, ConnectionKind, ConnectionSettings, Delta,
+    AICall, AICallDetail, ActionResult, ArtifactContent, Assignment, CheckReport, ConfirmResult, Connection, ConnectionKind, ConnectionSettings, Delta,
     DesignView, ApplyResult, DetectedPaths, ExportResult, Usage, InboxItem, InstructionPreview, MessageView,
     Organization, Project, ProjectSummary, Role, RunDetail, StartResult, StoredEvent, SystemStatus, Template,
     Validation, Workflow, WorkflowSpec, AssistKind, AssistRecord,
@@ -226,6 +226,8 @@ export const api = {
         call<AssistRecord>(Go.StartWorkflowAssist(a as never)),
     assists: (projectId: string, workflowId: string) => call<AssistRecord[]>(Go.ListWorkflowAssists(projectId, workflowId)),
     assist: (id: string) => call<AssistRecord>(Go.GetWorkflowAssist(id)),
+    aiCalls: (projectId: string, before = 0) => call<{calls: AICall[]; hasMore: boolean}>(Go.AICalls(projectId, before)),
+    aiCallDetail: (projectId: string, id: string) => call<AICallDetail>(Go.AICallDetail(projectId, id)),
     aiActivity: (projectId: string, runId = '', assistId = '', before = 0) =>
         call<{events: StoredEvent[]; hasMore: boolean}>(Go.AIActivity(projectId, runId, assistId, before)),
     applyAssist: (id: string) => call<Workflow>(Go.ApplyWorkflowAssist(id)),

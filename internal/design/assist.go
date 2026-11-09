@@ -183,6 +183,7 @@ func (s *Service) assist(ctx context.Context, rec storage.AssistRecord, p domain
 		fail(err)
 		return
 	}
+	ctx = providers.WithCallSource(ctx, providers.CallSource{ProjectID: rec.ProjectID, Kind: "assist"})
 	var result any
 	if rec.Kind == AssistEdit {
 		result, err = s.proposeEdit(ctx, prov, rec, w, team, conns)

@@ -9,6 +9,7 @@ import type {
     WorkProposalPayload,
 } from '../types';
 import {Banner, Button, EmptyState, ErrorBox, Field, Icon, Loading, PageHeader, relativeTime, Section, StatusBadge, type Tone, useAction, useToast} from '../ui';
+import {AICalls} from './AICalls';
 import {FolderInput} from './FolderInput';
 
 // Requests to the company or a service (docs/plan/company-requests): the
@@ -395,6 +396,9 @@ export function CompanyRequests({services, onOpenWork, onOrg}: {
                 <RequestComposer projectId="" services={services}/>
                 <Section title="회사 요청 기록" label="회사 요청 기록">
                     <RequestList projectId="" onOpenWork={onOpenWork} empty="회사에 한 요청과 각 서비스가 처리한 결과가 여기에 남습니다."/>
+                </Section>
+                <Section title="회사 접수 AI 요청" label="회사 접수 AI 요청">
+                    <AICalls projectId=""/>
                 </Section>
             </div>
         </div>

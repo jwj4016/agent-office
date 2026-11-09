@@ -149,7 +149,7 @@ func (in *Intake) writeDesk(ctx context.Context, projectID, requestID, kind stri
 	str := map[string]any{"type": "string"}
 	schema, _ := json.Marshal(map[string]any{"type": "object", "required": []string{"name", "instructions"},
 		"properties": map[string]any{"name": str, "instructions": str}})
-	raw, err := in.cfg.Call(ctx, prov, design.JSONCall{What: "접수 담당 배치 AI", Prompt: prompt, Model: model, Schema: schema,
+	raw, err := in.cfg.Call(providers.WithCallSource(ctx, providers.CallSource{ProjectID: projectID, Kind: "staffing"}), prov, design.JSONCall{What: "접수 담당 배치 AI", Prompt: prompt, Model: model, Schema: schema,
 		Timeout: 10 * time.Minute, Answer: "질문하지 말고 주어진 정보로 쓰세요.",
 		OnEvent: func(ev providers.Event) error {
 			if ev.Kind == providers.KindUsage {

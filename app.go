@@ -140,6 +140,9 @@ func (a *App) startup(ctx context.Context) {
 		log.Printf("storage init failed: %v", err)
 		return
 	}
+	if err := a.db.RecoverAICalls(ctx); err != nil {
+		log.Printf("ai call records: %v", err)
+	}
 	a.testProvider = &providers.TestProvider{Scripts: map[string][]providers.Step{}}
 	diagram, limit := findDiagramSkill(), a.maxActive()
 	a.eng = engine.New(engine.Config{
@@ -286,7 +289,17 @@ func (a *App) apiKey(c domain.ProviderConnection) (string, error) {
 	return key, err
 }
 
+// providerFor is the connection's provider with every call recorded, so a
+// person can read what was actually asked.
 func (a *App) providerFor(c domain.ProviderConnection) (providers.Provider, error) {
+	p, err := a.connectionProvider(c)
+	if err != nil {
+		return nil, err
+	}
+	return providers.Recorded(p, a.db, log.Printf), nil
+}
+
+func (a *App) connectionProvider(c domain.ProviderConnection) (providers.Provider, error) {
 	cfg := connect.ParseConfig(c.Config)
 	prices := providers.Prices{InputPerMTok: cfg.InputPerMTok, OutputPerMTok: cfg.OutputPerMTok}
 	switch c.Provider {
@@ -1419,6 +1432,25 @@ func (a *App) GetWorkflowAssist(id string) (storage.AssistRecord, error) {
 	}
 	rec, err := a.db.Assist(a.ctx, id)
 	return rec, uiErr(err)
+}
+
+// AICalls lists what was sent to AIs for a service, newest first; an empty
+// projectID lists the company's own calls.
+func (a *App) AICalls(projectID string, before int64) (storage.AICallPage, error) {
+	if err := a.ready(); err != nil {
+		return storage.AICallPage{}, err
+	}
+	page, err := a.db.AICalls(a.ctx, projectID, before)
+	return page, uiErr(err)
+}
+
+// AICallDetail reads one call's instructions and prompt.
+func (a *App) AICallDetail(projectID, id string) (storage.AICallDetail, error) {
+	if err := a.ready(); err != nil {
+		return storage.AICallDetail{}, err
+	}
+	d, err := a.db.AICallDetail(a.ctx, projectID, id)
+	return d, uiErr(err)
 }
 
 // AIActivity reads one scoped source, with sequence pagination for older logs.

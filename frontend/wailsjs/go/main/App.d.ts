@@ -10,6 +10,10 @@ import {templates} from '../models';
 
 export function AIActivity(arg1:string,arg2:string,arg3:string,arg4:number):Promise<storage.ActivityPage>;
 
+export function AICallDetail(arg1:string,arg2:string):Promise<storage.AICallDetail>;
+
+export function AICalls(arg1:string,arg2:number):Promise<storage.AICallPage>;
+
 export function AcceptCollab(arg1:string,arg2:string,arg3:storage.CollabAcceptance):Promise<storage.CollabRequest>;
 
 export function AcceptProposal(arg1:string,arg2:string,arg3:storage.ProposalEdit):Promise<domain.WorkItem>;

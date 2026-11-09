@@ -214,7 +214,7 @@ func (in *Intake) writeReport(ctx context.Context, r domain.Request, dc deskCall
 	str := map[string]any{"type": "string"}
 	schema, _ := json.Marshal(map[string]any{"type": "object", "required": []string{"summary", "details"},
 		"properties": map[string]any{"summary": str, "details": str}})
-	raw, err := in.cfg.Call(ctx, prov, design.JSONCall{What: dc.desk.Name + " 보고 AI", Instructions: instructions, Prompt: prompt, Model: dc.model,
+	raw, err := in.cfg.Call(providers.WithCallSource(ctx, providers.CallSource{ProjectID: r.ProjectID, Kind: "report"}), prov, design.JSONCall{What: dc.desk.Name + " 보고 AI", Instructions: instructions, Prompt: prompt, Model: dc.model,
 		Schema: schema, Timeout: 10 * time.Minute, Answer: "질문하지 말고 주어진 기록으로 쓰세요.",
 		OnEvent: func(ev providers.Event) error {
 			if ev.Kind == providers.KindUsage {

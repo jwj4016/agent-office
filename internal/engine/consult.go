@@ -142,7 +142,7 @@ func (e *Engine) askAI(a *activeAttempt, n *domain.Node, msgID, target, question
 	}
 	tctx, cancel := context.WithTimeout(a.ctx, e.cfg.ConsultTimeout)
 	defer cancel()
-	sess, err := prov.Start(tctx, req)
+	sess, err := prov.Start(providers.WithCallSource(tctx, providers.CallSource{Kind: "consult"}), req)
 	if err != nil {
 		return "", err
 	}

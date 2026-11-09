@@ -7,6 +7,14 @@ export type Project = {
     createdAt: string; updatedAt: string;
 };
 
+export type AICall = {
+    sequence: number; id: string; projectId: string; kind: string; title: string; runId: string; stepAttemptId: string; jobId: string;
+    provider: string; model: string; status: string; error: string; promptChars: number; instructionChars: number;
+    inputTokens: number; outputTokens: number; costUsd: number | null; startedAt: string; endedAt: string;
+};
+
+export type AICallDetail = AICall & { instructions: string; prompt: string; context: unknown };
+
 export type RunBrief = { id: string; title: string; status: RunStatus; startedAt: string };
 
 export type ProjectSummary = {

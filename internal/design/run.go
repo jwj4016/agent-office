@@ -218,7 +218,7 @@ func runAgent(ctx context.Context, prov providers.Provider, job agentJob, prompt
 	if job.Prepare != nil {
 		job.Prepare(&req)
 	}
-	ctx, cancel := context.WithTimeout(ctx, job.Timeout)
+	ctx, cancel := context.WithTimeout(providers.WithCallSource(ctx, providers.CallSource{Title: job.What}), job.Timeout)
 	defer cancel()
 	s, err := prov.Start(ctx, req)
 	if err != nil {

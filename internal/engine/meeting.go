@@ -154,7 +154,7 @@ func (e *Engine) runMeeting(a *activeAttempt, n *domain.Node) {
 		e.failAttempt(ctx, a, err.Error())
 		return
 	}
-	session, err := prov.Start(e.ctx, req)
+	session, err := prov.Start(providers.WithCallSource(e.ctx, providers.CallSource{Kind: "meeting", Title: n.Title}), req)
 	if err != nil {
 		e.failStart(ctx, a.runID, n.ID, err)
 		return
@@ -193,7 +193,7 @@ func (e *Engine) meetingTurn(a *activeAttempt, st *runState, n *domain.Node, man
 	}
 	tctx, cancel := context.WithTimeout(a.ctx, e.cfg.MeetingTurnTimeout)
 	defer cancel()
-	sess, err := prov.Start(tctx, req)
+	sess, err := prov.Start(providers.WithCallSource(tctx, providers.CallSource{Kind: "meeting"}), req)
 	if err != nil {
 		return opinion{}, err
 	}

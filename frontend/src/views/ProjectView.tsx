@@ -1,6 +1,7 @@
 import {
     Activity, Archive, ArchiveRestore, ArrowRight, ClipboardList, FileText, GitBranch, Inbox as InboxIcon, LayoutDashboard, ListChecks,
     FolderOpen, MessageSquarePlus, PauseCircle, Settings2, Tags, Users, Workflow,
+    MessageSquareText,
 } from 'lucide-react';
 import {useEffect, useRef, useState} from 'react';
 import type {Route} from '../App';
@@ -22,13 +23,14 @@ import {Runs} from './Runs';
 import {Team} from './Team';
 import {Documents} from './Documents';
 import {Operations} from './Operations';
+import {AICalls} from './AICalls';
 import {pendingCount} from './Judgments';
 import {ServiceRequests} from './Requests';
 import {ToolRules} from './ToolApprovals';
 import {Work} from './Work';
 import {Workflows} from './Workflows';
 
-export type ProjectTab = 'status' | 'requests' | 'work' | 'docs' | 'office' | 'runs' | 'workflows' | 'team' | 'settings';
+export type ProjectTab = 'status' | 'requests' | 'work' | 'docs' | 'office' | 'runs' | 'calls' | 'workflows' | 'team' | 'settings';
 
 type ProjectRoute = Extract<Route, { view: 'project' }>;
 
@@ -39,6 +41,7 @@ const tabs: TabItem<ProjectTab>[] = [
     {id: 'docs', label: t.project.tabs.docs, icon: FolderOpen},
     {id: 'office', label: t.project.tabs.office, icon: Users},
     {id: 'runs', label: t.project.tabs.runs, icon: Activity},
+    {id: 'calls', label: t.project.tabs.calls, icon: MessageSquareText},
     {id: 'workflows', label: t.project.tabs.workflows, icon: Workflow},
     {id: 'team', label: t.project.tabs.team, icon: ListChecks},
     {id: 'settings', label: t.project.tabs.settings, icon: Settings2},
@@ -91,6 +94,7 @@ export function ProjectView({route, onRoute, onChanged}: {
                     <Runs project={p} runId={route.runId} onInbox={() => onRoute({view: 'inbox'})}
                           onOpen={(runId) => onRoute({view: 'project', projectId: p.id, tab: 'runs', runId})}/>
                 ) : null}
+                {route.tab === 'calls' ? <AICalls projectId={p.id}/> : null}
                 {route.tab === 'workflows' ? (
                     <Workflows project={p} workflowId={route.workflowId}
                                onOpen={(workflowId) => onRoute({view: 'project', projectId: p.id, tab: 'workflows', workflowId})}
