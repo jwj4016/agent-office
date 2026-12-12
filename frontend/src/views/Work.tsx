@@ -4,10 +4,7 @@ import {api} from '../api';
 import {t} from '../i18n';
 import {useLoad} from '../live';
 import type {Assignment, AutoStart, Project, Department, WorkCause, WorkFilter, WorkItem, WorkKind, WorkNote, WorkPriority, WorkStatus} from '../types';
-import {
-    Banner, Button, DetailHeader, EmptyState, ErrorBox, Field, Icon, Loading, Section, StatusBadge, type Tone, shortTime, useAction, useDetail,
-    useToast,
-} from '../ui';
+import {Banner, Button, DetailHeader, EmptyState, ErrorBox, Field, Icon, Loading, Section, StatusBadge, type Tone, shortTime, useAction, useDetail, useToast, Paged} from '../ui';
 import {AutomationPanel} from './Automation';
 import {WorkCollaboration} from './Collab';
 import {DeliveryInbox, eventLabel, WorkEvents} from './Deliveries';
@@ -253,8 +250,9 @@ export function Work({project, workItemId, onTeam, onRequest, onOpenRun}: {
                 return (
                     <section key={g} className={`work-group ${g}`} aria-label={groupTitle[g]}>
                         <h2 className="work-group-title">{groupTitle[g]} <span className="work-group-count">{inGroup.length}</span></h2>
+                        <Paged items={inGroup} pageSize={8} label={groupTitle[g]}>{(page) => (
                         <ul className="work-rows">
-                            {inGroup.map(({w, next}) => (
+                            {page.map(({w, next}) => (
                                 <li key={w.id}>
                                     <button type="button" className={`work-row${selected === w.id ? ' selected' : ''}`} onClick={() => open(w.id)}
                                             aria-label={`${w.title} 업무 보기`} title={w.title} aria-current={selected === w.id ? 'true' : undefined}>
@@ -275,6 +273,7 @@ export function Work({project, workItemId, onTeam, onRequest, onOpenRun}: {
                                 </li>
                             ))}
                         </ul>
+                        )}</Paged>
                     </section>
                 );
             })}

@@ -5,10 +5,7 @@ import {t} from '../i18n';
 import {useLive, useLoad} from '../live';
 import {blockedSteps, blockReason, canRetry, currentSteps, progress, runControls, runEnded} from '../runInsight';
 import type {MessageKind, Project, RunDetail, StepView} from '../types';
-import {
-    Banner, Button, ConfirmButton, EmptyState, ErrorBox, Field, Icon, Loading, nodeKindIcon, ProgressBar, RunBadge, Section, shortTime,
-    StatusBadge, StepBadge, stepIcon, stepTone, type Tone, runTone, useAction, useDetail, useToast,
-} from '../ui';
+import {Banner, Button, ConfirmButton, EmptyState, ErrorBox, Field, Icon, Loading, nodeKindIcon, ProgressBar, RunBadge, Section, shortTime, StatusBadge, StepBadge, stepIcon, stepTone, type Tone, runTone, useAction, useDetail, useToast, Paged} from '../ui';
 import {ArtifactViewer} from './ArtifactViewer';
 import {AIActivityPanel} from './AIActivity';
 import {CodeHandover} from './CodeDelivery';
@@ -26,8 +23,9 @@ export function Runs({project, runId, onOpen, onInbox = () => {}}: { project: Pr
         );
     }
     return (
+        <Paged items={list.data} pageSize={10} label="실행 목록">{(page) => (
         <ul className="stack" style={{listStyle: 'none', padding: 0, margin: 0}} aria-label="실행 목록">
-            {list.data.map((r) => {
+            {page.map((r) => {
                 const p = progress(r);
                 return (
                     <li key={r.id}>
@@ -46,6 +44,7 @@ export function Runs({project, runId, onOpen, onInbox = () => {}}: { project: Pr
                 );
             })}
         </ul>
+        )}</Paged>
     );
 }
 
@@ -197,8 +196,9 @@ export function Conversation({project, run, finished}: { project: Project; run: 
         <Section title={<><Icon icon={MessageSquare} size={18}/>대화·결정</>} label="대화·결정 기록">
             <ErrorBox error={list.error}/>
             {msgs.length === 0 ? <p className="muted small">아직 기록된 대화가 없습니다.</p> : (
+                <Paged items={msgs} pageSize={8} label="대화·결정" start="last">{(page) => (
                 <ul className="stack" style={{listStyle: 'none', padding: 0, margin: 0}}>
-                    {msgs.map((m) => (
+                    {page.map((m) => (
                         <li key={m.id} className="card tight stack" style={{gap: 'var(--s-2)'}}>
                             <div className="row small">
                                 <StatusBadge tone={messageTone[m.kind] ?? ''}>{t.messageKind[m.kind] ?? m.kind}</StatusBadge>
@@ -214,6 +214,7 @@ export function Conversation({project, run, finished}: { project: Project; run: 
                         </li>
                     ))}
                 </ul>
+                )}</Paged>
             )}
             {!finished ? (
                 <form className="card stack" aria-label="메모 남기기" onSubmit={(e) => { e.preventDefault(); post(); }}>

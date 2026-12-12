@@ -716,7 +716,12 @@ button.stat:hover { border-color: var(--border-strong); }
 .dept-template { gap: var(--s-2); padding: var(--s-2) var(--s-3); cursor: grab; max-width: 320px; }
 .dept-template:active { cursor: grabbing; }
 
-/* ---------- reading areas ---------- */
+/* ---------- paging and reading areas ---------- */
 
+.paged { display: flex; flex-direction: column; gap: var(--s-3); min-width: 0; scroll-margin-top: var(--s-4); }
+.pager { display: flex; align-items: center; justify-content: center; gap: var(--s-3); }
+.pager-where { color: var(--text-2); font-size: var(--fs-sm); font-variant-numeric: tabular-nums; }
 /* A long document scrolls inside its own area; the page around it stays put. */
 .doc-scroll { max-height: min(70vh, 720px); overflow: auto; padding-right: var(--s-2); }
+.clamp-2 { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.request-preview { color: var(--text-2); font-size: var(--fs-sm); }

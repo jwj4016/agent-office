@@ -4,7 +4,7 @@ import {api} from '../api';
 import {t} from '../i18n';
 import {useLoad} from '../live';
 import type {Delivery, DeliveryFilter, DeliveryStatus, Department, Project} from '../types';
-import {Button, ErrorBox, Icon, Loading, Section, StatusBadge, type Tone, shortTime, useAction, useToast} from '../ui';
+import {Button, ErrorBox, Icon, Loading, Section, StatusBadge, type Tone, shortTime, useAction, useToast, Paged} from '../ui';
 
 export const deliveryTone: Record<DeliveryStatus, Tone> = {
     pending: 'info', processing: 'info', waiting_answer: 'warn', done: 'ok', skipped: '', held: 'warn', failed: 'bad',
@@ -52,11 +52,12 @@ export function DeliveryInbox({project, departments}: { project: Project; depart
             {!list.data ? <Loading/> : list.data.length === 0 ? (
                 <p className="muted small">{filter.status === 'open' ? '처리할 전달이 없습니다.' : '전달된 사건이 없습니다.'}</p>
             ) : (
+                <Paged items={list.data} pageSize={15} label="받은 사건">{(page) => (
                 <div className="table-wrap">
                     <table className="list">
                         <thead><tr><th>받은 때</th><th>부서</th><th>사건</th><th>상태</th><th/></tr></thead>
                         <tbody>
-                        {list.data.map((d) => (
+                        {page.map((d) => (
                             <tr key={d.id}>
                                 <td className="small nowrap">{shortTime(d.eventAt)}</td>
                                 <td className="small">{name(d.departmentId)}<div className="muted xsmall">{t.deliveryPurpose[d.purpose]}</div></td>
@@ -84,6 +85,7 @@ export function DeliveryInbox({project, departments}: { project: Project; depart
                         </tbody>
                     </table>
                 </div>
+                )}</Paged>
             )}
         </Section>
     );
@@ -183,8 +185,9 @@ export function WorkEvents({project, workItemId, departments}: { project: Projec
     return (
         <Section title="사건" count={list.data.length}>
             {list.data.length === 0 ? <p className="muted small">아직 사건이 없습니다.</p> : (
+                <Paged items={list.data} pageSize={8} label="이 업무의 사건">{(page) => (
                 <ul className="stack tight" aria-label="이 업무의 사건" style={{listStyle: 'none', padding: 0, margin: 0}}>
-                    {list.data.map((ev) => (
+                    {page.map((ev) => (
                         <li key={ev.sequence} className="stack tight">
                             <span className="row nowrap small"><strong>{eventLabel(ev.kind)}</strong>
                                 <span className="muted xsmall">{shortTime(ev.createdAt)}</span></span>
@@ -196,6 +199,7 @@ export function WorkEvents({project, workItemId, departments}: { project: Projec
                         </li>
                     ))}
                 </ul>
+                )}</Paged>
             )}
         </Section>
     );

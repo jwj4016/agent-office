@@ -4,6 +4,7 @@ import {
     AlertCircle, AlertTriangle, Bot, Check, CheckCircle2, CircleDashed, CircleDot, CircleSlash, Clock, Eye, GitFork, GitMerge,
     Hand, Info, Loader2, type LucideIcon, MessageCircleQuestion, PauseCircle, ShieldCheck, SkipForward, Stamp, User, Wallet, Wrench, X,
     XCircle,
+    ChevronLeft, ChevronRight,
 } from 'lucide-react';
 import {
     Children, cloneElement, createContext, type ButtonHTMLAttributes, isValidElement, type KeyboardEvent, type ReactElement, type ReactNode,
@@ -323,6 +324,45 @@ export function ToastProvider({children}: { children: ReactNode }) {
                 ))}
             </div>
         </ToastContext.Provider>
+    );
+}
+
+// ---------- paging ----------
+
+// Paged shows a long list a page at a time. The page survives the reloads
+// every event of a service causes; resetKey goes back to the start when
+// the list itself changes (a new filter). start 'last' opens on the newest
+// page of a list that reads oldest first, and keeps following it until the
+// person moves.
+export function Paged<T>({items, pageSize, label, resetKey, start = 'first', children}: {
+    items: T[]; pageSize: number; label: string; resetKey?: string; start?: 'first' | 'last'; children: (page: T[]) => ReactNode;
+}) {
+    const [chosen, setChosen] = useState<number | null>(null);
+    const [key, setKey] = useState(resetKey);
+    if (key !== resetKey) {
+        setKey(resetKey);
+        setChosen(null);
+    }
+    const top = useRef<HTMLDivElement>(null);
+    const pages = Math.max(1, Math.ceil(items.length / pageSize));
+    const page = Math.min(chosen ?? (start === 'last' ? pages - 1 : 0), pages - 1);
+    const from = page * pageSize;
+    const visible = items.slice(from, from + pageSize);
+    const go = (to: number) => {
+        setChosen(to);
+        top.current?.scrollIntoView?.({block: 'nearest'});
+    };
+    return (
+        <div ref={top} className="paged">
+            {children(visible)}
+            {pages > 1 ? (
+                <nav className="pager" aria-label={`${label} 페이지 이동`}>
+                    <Button size="sm" variant="ghost" icon={ChevronLeft} disabled={page === 0} onClick={() => go(page - 1)}>이전</Button>
+                    <span className="pager-where" aria-live="polite">{from + 1}–{from + visible.length} / 전체 {items.length}건</span>
+                    <Button size="sm" variant="ghost" icon={ChevronRight} disabled={page === pages - 1} onClick={() => go(page + 1)}>다음</Button>
+                </nav>
+            ) : null}
+        </div>
     );
 }
 

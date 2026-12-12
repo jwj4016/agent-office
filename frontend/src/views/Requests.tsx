@@ -8,9 +8,10 @@ import type {
     ActionPayload, Assignment, Department, DeliveryMethod, Project, RequestItem, RequestStatus, RoutePayload, ServiceRequest,
     WorkProposalPayload,
 } from '../types';
-import {Banner, Button, EmptyState, ErrorBox, Field, Icon, Loading, PageHeader, relativeTime, Section, StatusBadge, type Tone, useAction, useToast} from '../ui';
+import {Banner, Button, EmptyState, ErrorBox, Field, Icon, Loading, PageHeader, relativeTime, Section, StatusBadge, type Tone, useAction, useToast, Paged, Tabs} from '../ui';
 import {AICalls} from './AICalls';
 import {FolderInput} from './FolderInput';
+import {MarkdownBlock, plainText} from './MarkdownView';
 
 // Requests to the company or a service (docs/plan/company-requests): the
 // person writes what they want; the intake desk answers, asks back,
@@ -38,6 +39,15 @@ const workAt = (req: ServiceRequest, index: number) => {
 };
 
 const closed = (s: RequestStatus) => s === 'done' || s === 'declined' || s === 'cancelled' || s === 'failed';
+
+// needsPerson is a request nothing moves without: it stays open in lists.
+const needsPerson = (r: ServiceRequest) => ['question', 'manual', 'proposed', 'failed', 'waiting_desk', 'held'].includes(r.status) || (!!r.report && !r.reportReadAt);
+
+type RequestBucket = 'you' | 'active' | 'closed';
+const bucketOf = (r: ServiceRequest): RequestBucket => needsPerson(r) ? 'you' : closed(r.status) ? 'closed' : 'active';
+const bucketLabel: Record<RequestBucket, string> = {you: '확인 필요', active: '진행 중', closed: '끝남'};
+const bucketEmpty: Record<RequestBucket, string> = {you: '지금 확인할 요청이 없습니다.', active: '진행 중인 요청이 없습니다.', closed: '끝난 요청이 없습니다.'};
+const buckets: RequestBucket[] = ['you', 'active', 'closed'];
 
 export const actionLabel: Record<string, string> = {
     deliver_code: '코드 결과 전달', save_result: '결과 파일 저장', export_service: '서비스 내보내기', start_workflow: '업무 흐름 실행',
@@ -86,9 +96,12 @@ type Lookups = { departments: Department[]; assignments: Assignment[] };
 
 // RequestCard shows one request, what its desk decided, and what waits
 // on the person.
-export function RequestCard({req, onChanged, onOpenWork, nested}: {
-    req: ServiceRequest; onChanged: () => void; onOpenWork?: (projectId: string, workItemId: string) => void; nested?: boolean;
+export function RequestCard({req, onChanged, onOpenWork, nested, collapsible}: {
+    req: ServiceRequest; onChanged: () => void; onOpenWork?: (projectId: string, workItemId: string) => void; nested?: boolean; collapsible?: boolean;
 }) {
+    const [unfolded, setUnfolded] = useState<boolean | null>(null);
+    const showAll = !collapsible || (unfolded ?? needsPerson(req));
+    const preview = plainText(req.answer || req.report || req.reason || '');
     const action = useAction();
     const toast = useToast();
     const [reply, setReply] = useState('');
@@ -101,19 +114,22 @@ export function RequestCard({req, onChanged, onOpenWork, nested}: {
     const where = req.projectName || '회사';
     return (
         <article className={`card stack ${nested ? 'subtle tight' : ''}`} aria-label={`${where} 요청: ${req.body}`}>
-            <div className="row between" style={{alignItems: 'flex-start'}}>
-                <div className="stack tight" style={{minWidth: 0}}>
+            <div className="row between nowrap" style={{alignItems: 'flex-start'}}>
+                <div className="stack tight" style={{minWidth: 0, flex: 1}}>
                     <span className="small muted">{nested ? `→ ${where}` : where} · {relativeTime(req.createdAt)}{req.round > 1 ? ' · 2회차' : ''}</span>
-                    <strong className="pre">{req.body}</strong>
+                    <strong className={`pre${showAll ? '' : ' clamp-2'}`}>{req.body}</strong>
                 </div>
-                <StatusBadge tone={requestTone[req.status]}>{requestStatusLabel[req.status]}</StatusBadge>
+                <span className="row nowrap" style={{flex: 'none'}}>
+                    <StatusBadge tone={requestTone[req.status]}>{requestStatusLabel[req.status]}</StatusBadge>
+                </span>
             </div>
 
-            {req.staffedDesk ? <p className="small muted"><Icon icon={Sparkles} size={14}/> 접수 담당이 없어 AI가 서비스를 분석해 ‘{req.staffedDesk}’를 새로 배치했습니다. 지침은 부서·담당자 화면에서 보고 바꿀 수 있습니다.</p> : null}
+            {showAll && req.staffedDesk ? <p className="small muted"><Icon icon={Sparkles} size={14}/> 접수 담당이 없어 AI가 서비스를 분석해 ‘{req.staffedDesk}’를 새로 배치했습니다. 지침은 부서·담당자 화면에서 보고 바꿀 수 있습니다.</p> : null}
             {req.status === 'received' || req.status === 'triaging'
                 ? <p className="small muted">접수 담당이 요청을 보고 있습니다.</p> : null}
             {req.status === 'waiting_desk' || req.status === 'held' ? <Banner tone="warn">{req.holdReason}</Banner> : null}
-            {req.answer ? <div className="card subtle tight pre">{req.answer}</div> : null}
+            {showAll ? <>
+            {req.answer ? <div className="card subtle tight"><MarkdownBlock text={req.answer}/></div> : null}
             {req.reply ? <p className="small muted pre">앞선 질문: {req.question} · 답: {req.reply}</p> : null}
             {req.status === 'question' ? (
                 <div className="stack tight">
@@ -141,11 +157,13 @@ export function RequestCard({req, onChanged, onOpenWork, nested}: {
                 </Banner>
             ) : null}
             {req.reason && req.status !== 'declined' ? <p className="small muted pre">접수 담당의 판단: {req.reason}</p> : null}
+            </> : preview ? <p className="request-preview truncate">{preview}</p> : null}
             <WorkProgress req={req} onOpenWork={onOpenWork}/>
+            {showAll ? <>
             {req.report ? (
                 <div className="card subtle tight stack tight" role="group" aria-label="완료 보고">
                     <span className="row"><strong>완료 보고</strong>{req.reportReadAt ? <span className="muted small">확인함</span> : null}</span>
-                    <p className="small pre">{req.report}</p>
+                    <MarkdownBlock text={req.report}/>
                     {!req.reportReadAt ? (
                         <div className="row"><Button size="sm" icon={Check} busy={action.busy}
                                                      onClick={() => act(() => api.markReportRead(req.projectId, req.id), '완료 보고를 확인했습니다')}>확인했습니다</Button></div>
@@ -157,7 +175,7 @@ export function RequestCard({req, onChanged, onOpenWork, nested}: {
             {req.items.filter((i) => i.kind === 'work').map((i) => (
                 <WorkProposalItem key={i.id} req={req} item={i} look={look.data} onChanged={onChanged} onOpenWork={onOpenWork}/>
             ))}
-            {req.children.map((c) => <RequestCard key={c.id} req={c} onChanged={onChanged} onOpenWork={onOpenWork} nested/>)}
+            {req.children.map((c) => <RequestCard key={c.id} req={c} onChanged={onChanged} onOpenWork={onOpenWork} nested collapsible={collapsible}/>)}
             {req.items.filter((i) => i.kind === 'route' && !req.children.some((c) => c.id === i.childRequestId)).map((i) => (
                 <p key={i.id} className="small muted">→ {(i.payload as RoutePayload).body}</p>
             ))}
@@ -171,7 +189,12 @@ export function RequestCard({req, onChanged, onOpenWork, nested}: {
                 ) : null}
             </div>
             {following ? <RequestComposer projectId={req.projectId} previous={req} onSent={() => { setFollowing(false); onChanged(); }}/> : null}
+            </> : null}
             <ErrorBox error={action.error}/>
+            {collapsible ? (
+                <div><button type="button" className="link-btn" aria-expanded={showAll} aria-label={`${showAll ? '접기' : '자세히 보기'}: ${req.body}`}
+                             onClick={() => setUnfolded(!showAll)}>{showAll ? '접기' : '자세히 보기'}</button></div>
+            ) : null}
         </article>
     );
 }
@@ -346,13 +369,27 @@ function ActionResultLine({p, result}: { p: ActionPayload; result: Record<string
 export function RequestList({projectId, onOpenWork, empty}: {
     projectId: string; onOpenWork?: (projectId: string, workItemId: string) => void; empty: string;
 }) {
-    const list = useLoad(() => api.requests({projectId}), [projectId], '*');
+    const list = useLoad(() => api.requests({projectId, limit: 200}), [projectId], '*');
+    const [chosen, setChosen] = useState<RequestBucket | null>(null);
     if (list.error) return <ErrorBox error={list.error}/>;
     if (!list.data) return <Loading/>;
     if (list.data.length === 0) return <EmptyState icon={InboxIcon} title="아직 요청이 없습니다" compact>{empty}</EmptyState>;
+    const inBucket = (b: RequestBucket) => list.data!.filter((r) => bucketOf(r) === b);
+    const bucket = chosen ?? buckets.find((b) => inBucket(b).length > 0) ?? 'active';
+    const shown = inBucket(bucket);
     return (
-        <div className="stack" aria-label="요청 목록">
-            {list.data.map((r) => <RequestCard key={r.id} req={r} onChanged={list.reload} onOpenWork={onOpenWork}/>)}
+        <div className="stack">
+            <Tabs label="요청 구분" value={bucket} onChange={setChosen}
+                  items={buckets.map((b) => ({id: b, label: bucketLabel[b], badge: <span className="badge count">{inBucket(b).length}</span>}))}/>
+            <div role="tabpanel" aria-label={bucketLabel[bucket]}>
+                {shown.length === 0 ? <p className="muted small">{bucketEmpty[bucket]}</p> : (
+                    <Paged items={shown} pageSize={6} label={bucketLabel[bucket]} resetKey={bucket}>{(page) => (
+                        <div className="stack" aria-label="요청 목록">
+                            {page.map((r) => <RequestCard key={r.id} req={r} onChanged={list.reload} onOpenWork={onOpenWork} collapsible/>)}
+                        </div>
+                    )}</Paged>
+                )}
+            </div>
         </div>
     );
 }

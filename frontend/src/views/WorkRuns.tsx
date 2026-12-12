@@ -5,7 +5,7 @@ import {t} from '../i18n';
 import {useLoad} from '../live';
 import type {
     Assignment, Department, OutputType, PlanJobView, Project, RunDetail, StartApproval, WorkflowChoice, WorkflowOutput, WorkItem, WorkPlan, WorkPlanView, WorkStatus, WorkPlanStep} from '../types';
-import {Banner, Button, ErrorBox, Field, IssueList, Loading, RunBadge, StatusBadge, Tabs, useAction, useToast} from '../ui';
+import {Banner, Button, ErrorBox, Field, IssueList, Loading, RunBadge, StatusBadge, Tabs, useAction, useToast, Paged} from '../ui';
 import {ArtifactViewer} from './ArtifactViewer';
 import {AutoStartBanner} from './Automation';
 import {ShareResult} from './Documents';
@@ -375,8 +375,9 @@ function RunList({project, runs, item, departments, categories, onOpenRun}: {
     const [sharing, setSharing] = useState<string | null>(null);
     if (runs.length === 0) return <p className="muted small">아직 실행하지 않았습니다.</p>;
     return (
+        <Paged items={runs} pageSize={3} label="이 업무의 실행">{(page) => (
         <ul className="stack tight" aria-label="이 업무의 실행" style={{listStyle: 'none', padding: 0, margin: 0}}>
-            {runs.map((r) => {
+            {page.map((r) => {
                 const arts = r.steps.flatMap((s) => s.artifacts.filter((a) => a.validity === 'valid'));
                 return (
                     <li key={r.id} className="card stack tight">
@@ -408,6 +409,7 @@ function RunList({project, runs, item, departments, categories, onOpenRun}: {
                 );
             })}
         </ul>
+        )}</Paged>
     );
 }
 

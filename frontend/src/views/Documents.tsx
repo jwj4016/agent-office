@@ -6,9 +6,7 @@ import {isMarkdownFile, ReadableText} from './MarkdownView';
 import type {
     Department, DocumentVersion, ImpactCheck, NewDocumentVersion, Project, SharedDocument, WorkItem,
 } from '../types';
-import {
-    Banner, Button, DetailHeader, EmptyState, ErrorBox, Field, Icon, Loading, Section, StatusBadge, shortTime, useAction, useDetail, useToast,
-} from '../ui';
+import {Banner, Button, DetailHeader, EmptyState, ErrorBox, Field, Icon, Loading, Section, StatusBadge, shortTime, useAction, useDetail, useToast, Paged} from '../ui';
 
 const stageLabel = (v: DocumentVersion) => (v.stage === 'final' ? '확정' : '초안');
 const latest = (d: SharedDocument) => [...d.versions].reverse().find((v) => !v.withdrawnAt);
@@ -85,11 +83,12 @@ function Library({project, departments, categories}: { project: Project; departm
                 {!list.data ? <Loading/> : list.data.length === 0 ? (
                     <EmptyState compact icon={FileText} title="공유된 자료가 없습니다">업무 실행 결과나 작업 폴더의 파일을 공유하면 여기에 모입니다.</EmptyState>
                 ) : (
+                    <Paged items={list.data} pageSize={10} label="공유 자료" resetKey={`${query}|${category}|${visibleTo}|${withdrawn}`}>{(page) => (
                     <div className="table-wrap">
                         <table className="list">
                             <thead><tr><th>자료</th><th>작성 부서</th><th>최신 판</th><th>공유 범위</th><th>바뀐 때</th></tr></thead>
                             <tbody>
-                            {list.data.map((d) => {
+                            {page.map((d) => {
                                 const v = latest(d);
                                 return (
                                     <tr key={d.id}>
@@ -105,6 +104,7 @@ function Library({project, departments, categories}: { project: Project; departm
                             </tbody>
                         </table>
                     </div>
+                    )}</Paged>
                 )}
             </Section>
         </div>
@@ -212,8 +212,9 @@ function DocumentDetail({project, documentId, departments}: { project: Project; 
                 </span>
             </DetailHeader>
             <ErrorBox error={action.error}/>
+            <Paged items={[...doc.versions].reverse()} pageSize={5} label="판 목록">{(page) => (
             <ol className="stack tight" aria-label="판 목록" style={{listStyle: 'none', padding: 0, margin: 0}}>
-                {[...doc.versions].reverse().map((v) => (
+                {page.map((v) => (
                     <li key={v.id} className="card stack tight">
                         <div className="row between">
                             <span className="row nowrap"><VersionBadge v={v}/><span className="muted xsmall">{v.fileName} · {kb(v.size)} · {shortTime(v.createdAt)}</span></span>
@@ -231,6 +232,7 @@ function DocumentDetail({project, documentId, departments}: { project: Project; 
                     </li>
                 ))}
             </ol>
+            )}</Paged>
             {active && project.workspacePath ? (
                 <form className="row nowrap" aria-label="새 판 올리기" onSubmit={(e) => {
                     e.preventDefault();

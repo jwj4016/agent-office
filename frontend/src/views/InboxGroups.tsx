@@ -2,7 +2,7 @@ import {CheckCircle2, ExternalLink, PlayCircle, Target} from 'lucide-react';
 import type {ReactNode} from 'react';
 import {api} from '../api';
 import type {AutoStart, CollabRequest, Decisions, GoalRef, Judgment, Proposal, RequiredNotice, ResultReview} from '../types';
-import {Banner, Button, ErrorBox, Icon, relativeTime, Section, useAction} from '../ui';
+import {Banner, Button, ErrorBox, Icon, relativeTime, Section, useAction, Paged} from '../ui';
 import {AutoStartBanner} from './Automation';
 import {CollabCard} from './Collab';
 import {groupByEvent, ProposalGroup, QuestionCard} from './Judgments';
@@ -80,7 +80,7 @@ export function InboxGroups({data, kind, onDone, onOpenWork, onOpenRun}: {
                             return (
                                 <div key={k} className="stack tight" role="group" aria-label={decisionKindLabel[k]}>
                                     <span className="kind-head">{decisionKindLabel[k]} <span className="muted">{items.length}</span></span>
-                                    {render(k, items, onDone, onOpenWork, onOpenRun)}
+                                    <Paged items={items} pageSize={5} label={decisionKindLabel[k]}>{(page) => render(k, page, onDone, onOpenWork, onOpenRun)}</Paged>
                                 </div>
                             );
                         })}

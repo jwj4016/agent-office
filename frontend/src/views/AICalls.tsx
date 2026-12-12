@@ -4,7 +4,7 @@ import {api} from '../api';
 import {useLoad} from '../live';
 import {ReadableText} from './MarkdownView';
 import type {AICall, AICallDetail} from '../types';
-import {Banner, Button, DetailHeader, EmptyState, ErrorBox, Field, Icon, Loading, shortTime, StatusBadge, type Tone, useAction, useDetail, useToast} from '../ui';
+import {Banner, Button, DetailHeader, EmptyState, ErrorBox, Field, Icon, Loading, shortTime, StatusBadge, type Tone, useAction, useDetail, useToast, Paged} from '../ui';
 
 const kindLabels: Record<string, string> = {
     run: '업무 실행', judgment: '부서 판단', plan: '작업 계획', collab_decision: '협업 결정', consult: '동료 질문', meeting: '회의',
@@ -64,8 +64,9 @@ export function AICalls({projectId}: {projectId: string}) {
                     {kinds.map((k) => <option key={k} value={k}>{kindLabel(k)}</option>)}
                 </select>
             </Field>
-            <ul className="attention" aria-label="AI 요청 목록">
-                {shown.map((c) => (
+            <Paged items={shown} pageSize={15} label="AI 요청" resetKey={kind}>{(page) => (
+            <ul className="attention" aria-label="AI 요청 목록" style={{listStyle: 'none', padding: 0, margin: 0}}>
+                {page.map((c) => (
                     <li key={c.id}>
                         <button type="button" className="row-button" aria-current={openId === c.id} onClick={() => open(c)}>
                             <span className="body">
@@ -81,6 +82,7 @@ export function AICalls({projectId}: {projectId: string}) {
                     </li>
                 ))}
             </ul>
+            )}</Paged>
             <ErrorBox error={action.error}/>
             {hasMore ? <Button size="sm" variant="ghost" icon={ChevronDown} busy={action.busy} onClick={loadOlder}>이전 기록 더 보기</Button> : null}
         </div>
