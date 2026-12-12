@@ -184,7 +184,7 @@ func (in *Intake) orgPrompt(ctx context.Context, projectID string) (string, map[
 	}
 	fmt.Fprintf(&b, `
 ## 출력
-결과 파일에 JSON 객체 하나를 쓴다.
+결과는 JSON 객체 하나로 낸다.
 {"departments": [{"name": 부서 이름, "responsibility": 이 부서가 책임지는 일 한두 문장, "members": [위 담당자 id], "lead": members 중 AI 담당자 id,
    "watches": [{"eventKinds": [%s 중에서], "guidance": 그 사건을 볼 때 이 부서가 확인할 것}]}],
  "intakeDesk": {"name": 접수 담당 이름, "instructions": 이 서비스에 맞춘 접수 지침}}

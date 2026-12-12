@@ -34,7 +34,7 @@ type ClaudeBridge struct {
 func (*ClaudeBridge) Name() string { return "claude" }
 
 func (*ClaudeBridge) Capabilities() Capabilities {
-	return Capabilities{Streaming: true, ToolApproval: true, Question: true, Cancel: true, Usage: true, Coding: true}
+	return Capabilities{Streaming: true, ToolApproval: true, Question: true, Cancel: true, Usage: true, Coding: true, ReplyOnly: true}
 }
 
 // withoutEnv drops every entry for key from env.
@@ -71,6 +71,8 @@ type bridgeStart struct {
 	// CheckCommand (interpreter, script) runs without asking on files in
 	// the work and output folders.
 	CheckCommand []string `json:"checkCommand,omitempty"`
+	// ReplyOnly runs one answer with no tools and no working-session prompt.
+	ReplyOnly bool `json:"replyOnly,omitempty"`
 }
 
 type bridgeLine struct {
@@ -106,7 +108,7 @@ func (c *ClaudeBridge) Start(ctx context.Context, req StartRequest) (Session, er
 	if err := p.send(bridgeStart{
 		Type: "start", Prompt: req.Prompt, Instructions: req.Instructions, Cwd: req.Workspace,
 		Model: req.Model, AllowedTools: c.AllowedTools, AskApproval: req.Policy.AskApproval, WritableDirs: req.WritableDirs,
-		ReadOnlyCwd: req.Policy.Sandbox == "read-only", ReadableDirs: req.ReadableDirs, Plugins: req.Plugins, CheckCommand: req.CheckCommand,
+		ReadOnlyCwd: req.Policy.Sandbox == "read-only", ReadableDirs: req.ReadableDirs, Plugins: req.Plugins, CheckCommand: req.CheckCommand, ReplyOnly: req.ReplyOnly,
 	}); err != nil {
 		p.stop(time.Second)
 		return nil, fmt.Errorf("claude: send start: %w", err)

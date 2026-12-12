@@ -159,6 +159,8 @@ type agentJob struct {
 	Prepare func(*providers.StartRequest)
 	// Verify checks the output file before the folder is removed.
 	Verify func(path string) error
+	// ReplyOnly takes the answer from the reply: no tools, no output file.
+	ReplyOnly bool
 }
 
 // runJSON runs a job whose output is one JSON object and returns it,
@@ -209,11 +211,15 @@ func runAgent(ctx context.Context, prov providers.Provider, job agentJob, prompt
 	if job.Type == "json" {
 		prompt = job.Prompt + "\n결과 파일 경로: " + out + "\n이 경로에 JSON 객체 하나만 담은 파일을 저장한 뒤 작업을 마친다. " + promptRule + "\n"
 	}
+	if job.ReplyOnly {
+		prompt = job.Prompt + "\n도구 없이, 설명을 덧붙이지 말고 JSON 객체 하나만 답한다.\n"
+	}
 	req := providers.StartRequest{
 		ProjectID: "design", RunID: "design", StepAttemptID: "design-" + time.Now().Format("150405.000"), StepID: job.Key,
 		Instructions: job.Instructions, Prompt: prompt, Workspace: dir, WritableDirs: []string{filepath.Dir(out)}, Model: job.Model,
 		Policy:     providers.Policy{Sandbox: "workspace-write"},
 		OutputSpec: []providers.OutputSpec{{Key: job.Key, Type: job.Type, Required: true, Schema: job.Schema, Path: out}},
+		ReplyOnly:  job.ReplyOnly,
 	}
 	if job.Prepare != nil {
 		job.Prepare(&req)
@@ -337,6 +343,7 @@ type JSONCall struct {
 // RunJSONCall makes the call and returns the JSON object it produced.
 func RunJSONCall(ctx context.Context, prov providers.Provider, c JSONCall) ([]byte, error) {
 	return runJSON(ctx, prov, agentJob{OnEvent: c.OnEvent, What: c.What, Instructions: c.Instructions, Prompt: c.Prompt, Model: c.Model,
-		Key: "result", Type: "json", File: "result.json", Schema: c.Schema, Timeout: c.Timeout, Answer: c.Answer},
+		Key: "result", Type: "json", File: "result.json", Schema: c.Schema, Timeout: c.Timeout, Answer: c.Answer,
+		ReplyOnly: prov.Capabilities().ReplyOnly},
 		"필요한 정보는 모두 위에 있으므로 다른 파일을 읽거나 명령을 실행하지 않는다. ", "결과")
 }

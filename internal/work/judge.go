@@ -248,7 +248,7 @@ func (k JudgeKind) Prepare(ctx context.Context, job storage.AIJob) (design.JSONC
 	}
 	fmt.Fprintf(&b, `
 ## 출력
-결과 파일에 JSON 객체 하나를 쓴다.
+결과는 JSON 객체 하나로 낸다.
 {"outcome": "none" | "propose" | "question", "reason": 판단 이유, "evidence": [근거가 된 사실들],
  "question": outcome이 question일 때 사람에게 물을 한 가지,
  "proposals": [{"title": 업무 제목, "description": 할 일, "doneCriteria": 완료 조건, "categories": [%s 중에서], "priority": "urgent"|"high"|"normal"|"low"}]}

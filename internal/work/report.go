@@ -195,7 +195,7 @@ func (in *Intake) writeReport(ctx context.Context, r domain.Request, dc deskCall
 	}
 	b.WriteString(`
 ## 출력
-결과 파일에 JSON 객체 하나를 쓴다.
+결과는 JSON 객체 하나로 낸다.
 {"summary": 대표가 먼저 읽을 요약 3~5문장(요청이 이뤄졌는지, 핵심 결과), "details": 업무별 결과, 남은 일, 대표가 결정하거나 확인할 것(짧은 목록)}
 `)
 	prompt := clipText(b.String(), intakePromptLimit)

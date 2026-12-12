@@ -33,6 +33,9 @@ type Capabilities struct {
 	Resume       bool `json:"resume"`
 	Usage        bool `json:"usage"`
 	Coding       bool `json:"coding"`
+	// ReplyOnly means a call can run with no tools at all and answer in
+	// its reply, which costs far less than a working session.
+	ReplyOnly bool `json:"replyOnly"`
 }
 
 // InputRef pins one input artifact version for a step attempt.
@@ -95,6 +98,8 @@ type StartRequest struct {
 	Policy        Policy   `json:"policy"`
 	ConnectionRef string   `json:"connectionRef"`
 	Model         string   `json:"model"`
+	// ReplyOnly asks for one answer with no tools (Capabilities.ReplyOnly).
+	ReplyOnly bool `json:"replyOnly,omitempty"`
 }
 
 func (r StartRequest) validate() error {

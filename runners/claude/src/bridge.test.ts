@@ -313,3 +313,17 @@ test('the granted self-check is allowed through canUseTool without an approval r
     assert.equal(decision, 'allow');
     assert.ok(!h.events.some((e) => e.kind === 'approval_request'));
 });
+
+test('a reply-only call has no tools and no working-session prompt', async () => {
+    let seen: Options | undefined;
+    const h = harness(async function* ({options}) {
+        seen = options;
+        yield sys;
+        yield result('{"ok":true}');
+    });
+    h.send({type: 'start', prompt: 'ping', instructions: '짧게 답한다', replyOnly: true});
+    await h.done;
+    assert.deepEqual(seen!.tools, []);
+    assert.equal(seen!.maxTurns, 1);
+    assert.equal(seen!.systemPrompt, '짧게 답한다');
+});

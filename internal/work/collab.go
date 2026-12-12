@@ -224,7 +224,7 @@ func (k CollabKind) Prepare(ctx context.Context, job storage.AIJob) (design.JSON
 	}
 	b.WriteString(`
 ## 출력
-결과 파일에 JSON 객체 하나를 쓴다.
+결과는 JSON 객체 하나로 낸다.
 {"decision": "accept" | "decline" | "question", "reason": 결정 이유,
  "question": decision이 question일 때 요청한 부서에 물을 한 가지,
  "title": accept일 때 이 부서가 맡을 업무 제목, "doneCriteria": accept일 때 그 업무의 완료 조건}

@@ -272,7 +272,7 @@ func (in *Intake) staffingPrompt(ctx context.Context, projectID, kind, current s
 	}
 	fmt.Fprintf(&b, `
 ## 출력
-결과 파일에 JSON 객체 하나를 쓴다.
+결과는 JSON 객체 하나로 낸다.
 {"name": 접수 담당 이름(%d자 이내, 예: ‘서비스이름 접수 담당’), "instructions": 지침(1500자 이내, 짧은 문장 목록)}
 `, maxDeskName)
 	return b.String(), nil

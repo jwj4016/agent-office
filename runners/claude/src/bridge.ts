@@ -43,6 +43,8 @@ export type StartCommand = {
     plugins?: string[];
     /** A self-check [interpreter, script] that runs without asking on files in the work and output folders. */
     checkCommand?: string[];
+    /** One answer with no tools and without the working-session system prompt. */
+    replyOnly?: boolean;
 };
 
 type Question = { question: string; header?: string; options?: { label: string; description?: string }[]; multiSelect?: boolean };
@@ -276,6 +278,11 @@ export function runBridge({input, output, query, log = () => {}}: BridgeIO): Pro
                 : {type: 'preset', preset: 'claude_code'},
             stderr: (data) => log(data),
         };
+        if (cmd.replyOnly) {
+            options.tools = [];
+            options.maxTurns = 1;
+            options.systemPrompt = cmd.instructions ?? '요청에 답한다.';
+        }
 
         let lastText = '';
         try {

@@ -201,7 +201,7 @@ func (k PlanKind) Prepare(ctx context.Context, job storage.AIJob) (design.JSONCa
 	}
 	fmt.Fprintf(&b, `
 ## 출력
-결과 파일에 JSON 객체 하나를 쓴다.
+결과는 JSON 객체 하나로 낸다.
 {"assignmentId": 수행할 담당자 id(보통 %s), "instructions": 수행자가 따를 작업 지침, "materials": 읽어 볼 자료(없으면 빈 문자열),
  "outputs": [{"key": 영문 소문자·숫자·밑줄 이름, "type": %s 중 하나}], "notes": 계획의 근거와 가정을 짧게}
 - 업무 설명과 완료 조건은 실행할 때 자동으로 함께 전달되므로 instructions에 그대로 옮기지 않는다.

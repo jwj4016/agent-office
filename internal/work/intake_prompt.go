@@ -384,7 +384,7 @@ func resultSummary(typ, content string, n int) string {
 func outputSpec(company bool, f intakeFacts) string {
 	if company {
 		return fmt.Sprintf(`## 출력
-결과 파일에 JSON 객체 하나를 쓴다.
+결과는 JSON 객체 하나로 낸다.
 {"outcome": "answer" | "route" | "question" | "decline", "reason": 판단 이유,
  "answer": outcome이 answer일 때 대표에게 줄 답,
  "question": outcome이 question일 때 대표에게 물을 한 가지,
@@ -397,7 +397,7 @@ func outputSpec(company bool, f intakeFacts) string {
 `, intakeMaxRoutes)
 	}
 	return fmt.Sprintf(`## 출력
-결과 파일에 JSON 객체 하나를 쓴다.
+결과는 JSON 객체 하나로 낸다.
 {"outcome": "answer" | "work" | "action" | "question" | "decline", "reason": 판단 이유(대표가 읽는다),
  "answer": outcome이 answer일 때 대표에게 줄 답,
  "question": outcome이 question일 때 대표에게 물을 한 가지,
