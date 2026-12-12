@@ -1,4 +1,4 @@
-import {fireEvent, render, screen, waitFor} from '@testing-library/react';
+import {fireEvent, render, screen, waitFor, within} from '@testing-library/react';
 import {useState, type ReactNode} from 'react';
 import {beforeEach, describe, expect, it, vi} from 'vitest';
 import {fakeApi} from '../test/fakeApi';
@@ -41,8 +41,11 @@ describe('AICalls', () => {
         expect(row.textContent).toContain('프롬프트 1,234자');
         expect(row.textContent).toContain('입력 50,000 / 출력 700 토큰');
         fireEvent.click(row);
-        expect(await screen.findByText('# 부서 판단: 기획팀')).toBeTruthy();
+        // Formatted to read, with the exact text one tab away.
+        expect(await screen.findByRole('heading', {name: '부서 판단: 기획팀'})).toBeTruthy();
         expect(screen.getByText('너는 기획 담당')).toBeTruthy();
+        fireEvent.click(within(screen.getByRole('region', {name: '프롬프트'})).getByRole('tab', {name: '원문'}));
+        expect(await screen.findByText('# 부서 판단: 기획팀')).toBeTruthy();
         expect(fakeApi.aiCallDetail).toHaveBeenCalledWith('prj', 'c1');
         expect(screen.getByText(/Claude Code의 기본 지시문/)).toBeTruthy();
     });

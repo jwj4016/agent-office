@@ -2,6 +2,7 @@ import {ChevronDown, Copy, FileSearch, MessageSquareText} from 'lucide-react';
 import {useEffect, useState} from 'react';
 import {api} from '../api';
 import {useLoad} from '../live';
+import {ReadableText} from './MarkdownView';
 import type {AICall, AICallDetail} from '../types';
 import {Banner, Button, DetailHeader, EmptyState, ErrorBox, Field, Icon, Loading, shortTime, StatusBadge, type Tone, useAction, useDetail, useToast} from '../ui';
 
@@ -140,7 +141,7 @@ function TextBlock({title, text, empty}: {title: string; text: string; empty?: s
                 {text ? <Button size="sm" variant="ghost" icon={Copy} onClick={copy}>복사</Button> : null}
             </div>
             <ErrorBox error={action.error}/>
-            {text ? <pre className="content">{text}</pre> : <p className="muted small">{empty}</p>}
+            {text ? <ReadableText content={text} title={title}/> : <p className="muted small">{empty}</p>}
         </section>
     );
 }

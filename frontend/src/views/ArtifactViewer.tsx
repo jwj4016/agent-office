@@ -4,6 +4,7 @@ import {useLoad} from '../live';
 import type {CodeChange} from '../types';
 import {CheckCircle2, Download, FolderOpen, History, ShieldAlert, ShieldCheck} from 'lucide-react';
 import {Button, DetailHeader, ErrorBox, Loading, StatusBadge, useAction, useToast} from '../ui';
+import {ReadableText} from './MarkdownView';
 
 export function ArtifactViewer({projectId, artifactId, onClose}: { projectId: string; artifactId: string; onClose: () => void }) {
     const {data, error} = useLoad(() => api.readArtifact(projectId, artifactId), [projectId, artifactId]);
@@ -38,7 +39,8 @@ export function ArtifactViewer({projectId, artifactId, onClose}: { projectId: st
                     {data.binary ? <p className="muted">텍스트가 아닌 파일입니다.</p>
                         : data.type === 'code_change' ? <CodeChangeView content={data.content}/>
                             : data.type === 'diagram' && !data.truncated ? <DiagramView content={data.content} title={`${data.stepId}.${data.outputKey}`}/>
-                                : <pre className="content">{pretty(data.content, data.type)}</pre>}
+                                : data.type === 'markdown' ? <ReadableText content={data.content} title={`${data.stepId}.${data.outputKey} · 버전 ${data.version}`} truncated={data.truncated}/>
+                                    : <pre className="content">{pretty(data.content, data.type)}</pre>}
                     {data.truncated ? <p className="muted small">앞부분 1MB만 표시합니다.</p> : null}
                 </>
             )}

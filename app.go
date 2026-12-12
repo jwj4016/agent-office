@@ -86,6 +86,10 @@ type App struct {
 	saveDialog func(ctx context.Context, o runtime.SaveDialogOptions) (string, error)
 	// reveal shows a file in the system's file manager; tests replace it.
 	reveal func(path string) error
+	// openFile opens a file in its default program; tests replace it.
+	openFile func(path string) error
+	// documentWindows overrides where opened documents are written (tests).
+	documentWindows string
 	// folderDialog asks for a folder (tests replace it).
 	folderDialog func(ctx context.Context, o runtime.OpenDialogOptions) (string, error)
 
@@ -99,7 +103,7 @@ type App struct {
 }
 
 func NewApp() *App {
-	return &App{emit: runtime.EventsEmit, deltas: map[string]*Delta{}, saveDialog: runtime.SaveFileDialog, reveal: revealInFolder, folderDialog: runtime.OpenDirectoryDialog,
+	return &App{emit: runtime.EventsEmit, deltas: map[string]*Delta{}, saveDialog: runtime.SaveFileDialog, reveal: revealInFolder, openFile: openWithDefaultApp, folderDialog: runtime.OpenDirectoryDialog,
 		started: make(chan struct{}), watcher: newTodoWatcher()}
 }
 

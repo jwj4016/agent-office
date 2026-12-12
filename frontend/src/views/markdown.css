@@ -1,0 +1,89 @@
+/* Rendered Markdown, in the app and in a document opened on its own page.
+   Colours come from the theme tokens; both places define them. */
+.markdown {
+    max-width: 46rem;
+    color: var(--text);
+    font-size: 15px;
+    line-height: 1.75;
+    word-break: keep-all;
+    overflow-wrap: anywhere;
+}
+.markdown p, .markdown ul, .markdown ol, .markdown blockquote, .markdown pre, .markdown .md-table { margin: 0 0 1em; }
+
+.markdown .md-h1, .markdown .md-h2, .markdown .md-h3, .markdown .md-h4, .markdown .md-h5, .markdown .md-h6 {
+    margin: 1.6em 0 0.6em;
+    font-weight: 700;
+    line-height: 1.35;
+    letter-spacing: -0.01em;
+}
+.markdown .md-h1 { font-size: 1.6em; padding-bottom: 0.3em; border-bottom: 1px solid var(--border); }
+.markdown .md-h2 { font-size: 1.3em; padding-bottom: 0.25em; border-bottom: 1px solid var(--border); }
+.markdown .md-h3 { font-size: 1.12em; }
+.markdown .md-h4, .markdown .md-h5, .markdown .md-h6 { font-size: 1em; }
+.markdown .md-h5, .markdown .md-h6 { color: var(--text-2); }
+
+.markdown ul, .markdown ol { padding-left: 1.5em; }
+.markdown li { margin: 0.25em 0; }
+.markdown li > ul, .markdown li > ol { margin: 0.25em 0 0; }
+.markdown li > p { margin-bottom: 0.4em; }
+.markdown .contains-task-list { list-style: none; padding-left: 0.25em; }
+.markdown .task-list-item input { margin: 0 0.5em 0 0; width: auto; vertical-align: middle; }
+
+.markdown a { color: var(--primary); text-decoration: underline; text-underline-offset: 2px; }
+.markdown strong { font-weight: 700; }
+.markdown hr { margin: 1.75em 0; border: none; border-top: 1px solid var(--border); }
+.markdown blockquote {
+    padding: 0.1em 0 0.1em 1em;
+    border-left: 3px solid var(--border-strong, var(--border));
+    color: var(--text-2);
+}
+.markdown blockquote > :last-child { margin-bottom: 0; }
+
+.markdown code {
+    padding: 0.1em 0.35em;
+    border-radius: 4px;
+    background: var(--surface-2);
+    font-family: var(--mono);
+    font-size: 0.88em;
+    word-break: break-word;
+}
+.markdown pre {
+    overflow-x: auto;
+    padding: 12px 14px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--surface-2);
+    line-height: 1.55;
+    word-break: normal;
+    overflow-wrap: normal;
+}
+.markdown pre code { padding: 0; background: none; font-size: 13px; word-break: normal; white-space: pre; }
+
+/* A wide table scrolls by itself so the page does not. */
+.markdown .md-table { overflow-x: auto; border: 1px solid var(--border); border-radius: 8px; }
+.markdown table { width: 100%; border-collapse: collapse; font-size: 14px; line-height: 1.55; }
+.markdown th, .markdown td { padding: 7px 11px; border-bottom: 1px solid var(--border); text-align: left; vertical-align: top; min-width: 5.5em; overflow-wrap: break-word; }
+.markdown th { background: var(--surface-2); font-weight: 600; white-space: nowrap; }
+.markdown tr:last-child td { border-bottom: none; }
+
+.markdown .md-image {
+    display: inline-block;
+    padding: 2px 8px;
+    border: 1px dashed var(--border);
+    border-radius: 4px;
+    color: var(--text-2);
+    font-size: 0.9em;
+}
+
+/* After the element rules above, which would otherwise win. */
+.markdown > :first-child { margin-top: 0; }
+.markdown > :last-child { margin-bottom: 0; }
+
+/* A long answer or report in a card, until it is opened. */
+.md-fold {
+    max-height: 22em;
+    overflow: hidden;
+    -webkit-mask-image: linear-gradient(#000 80%, transparent);
+    mask-image: linear-gradient(#000 80%, transparent);
+}
+.card .markdown { font-size: var(--fs-md, 14px); }

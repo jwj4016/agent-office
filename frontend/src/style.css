@@ -715,3 +715,8 @@ button.stat:hover { border-color: var(--border-strong); }
 .dept-drop.over { border-color: var(--accent, var(--info-text)); background: var(--info-soft); }
 .dept-template { gap: var(--s-2); padding: var(--s-2) var(--s-3); cursor: grab; max-width: 320px; }
 .dept-template:active { cursor: grabbing; }
+
+/* ---------- reading areas ---------- */
+
+/* A long document scrolls inside its own area; the page around it stays put. */
+.doc-scroll { max-height: min(70vh, 720px); overflow: auto; padding-right: var(--s-2); }

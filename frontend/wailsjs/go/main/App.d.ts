@@ -200,6 +200,8 @@ export function ListWorkflows(arg1:string):Promise<Array<domain.Workflow>>;
 
 export function MarkReportRead(arg1:string,arg2:string):Promise<void>;
 
+export function OpenDocumentWindow(arg1:string):Promise<void>;
+
 export function OperationsOverview(arg1:string):Promise<main.Operations>;
 
 export function PauseRun(arg1:string,arg2:string):Promise<void>;

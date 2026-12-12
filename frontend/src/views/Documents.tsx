@@ -2,6 +2,7 @@ import {Archive, BadgeCheck, FileText, FolderUp, Link2, Link2Off, RefreshCw, Sha
 import {useState} from 'react';
 import {api} from '../api';
 import {useLoad} from '../live';
+import {isMarkdownFile, ReadableText} from './MarkdownView';
 import type {
     Department, DocumentVersion, ImpactCheck, NewDocumentVersion, Project, SharedDocument, WorkItem,
 } from '../types';
@@ -30,7 +31,9 @@ function VersionContent({project, versionId, onClose}: { project: Project; versi
                 <Button size="sm" variant="ghost" iconOnly icon={X} aria-label="내용 닫기" onClick={onClose}/>
             </div>
             {!c.data.hashOk ? <Banner tone="bad">사본의 해시가 기록과 다릅니다. 파일이 바뀌었을 수 있습니다.</Banner> : null}
-            {c.data.binary ? <p className="muted small">텍스트가 아닌 파일입니다.</p> : <div className="pre small">{c.data.content}</div>}
+            {c.data.binary ? <p className="muted small">텍스트가 아닌 파일입니다.</p>
+                : isMarkdownFile(c.data.fileName) ? <ReadableText content={c.data.content} title={`${c.data.title} ${c.data.number}판`} truncated={c.data.truncated}/>
+                    : <div className="pre small doc-scroll" tabIndex={0}>{c.data.content}</div>}
             {c.data.truncated ? <p className="muted xsmall">앞부분만 보여 줍니다.</p> : null}
         </div>
     );

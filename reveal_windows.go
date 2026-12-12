@@ -15,3 +15,8 @@ func revealInFolder(path string) error {
 	cmd.SysProcAttr = &syscall.SysProcAttr{CmdLine: `explorer /select,"` + path + `"`}
 	return cmd.Start() // Explorer's exit code means nothing; do not wait
 }
+
+// openWithDefaultApp opens a file in the program Windows picks for it.
+func openWithDefaultApp(path string) error {
+	return exec.Command("rundll32", "url.dll,FileProtocolHandler", path).Start()
+}

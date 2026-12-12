@@ -1,7 +1,7 @@
 // Typed access to the Go bindings. Every call goes through here so tests
 // can mock one module.
 import * as Go from '../wailsjs/go/main/App';
-import {EventsOn} from '../wailsjs/runtime/runtime';
+import {BrowserOpenURL, EventsOn} from '../wailsjs/runtime/runtime';
 import type {
     AICall, AICallDetail, ActionResult, ArtifactContent, Assignment, CheckReport, ConfirmResult, Connection, ConnectionKind, ConnectionSettings, Delta,
     DesignView, ApplyResult, DetectedPaths, ExportResult, Usage, InboxItem, InstructionPreview, MessageView,
@@ -252,6 +252,8 @@ export const api = {
         call<ActionResult>(Go.AnswerQuestion(projectId, messageId, answer)),
     eventsAfter: (projectId: string, after: number) => call<StoredEvent[]>(Go.EventsAfter(projectId, after)),
 
+    openExternal: (url: string) => BrowserOpenURL(url),
+    openDocumentWindow: (page: string) => call<void>(Go.OpenDocumentWindow(page)),
     onEvents: (cb: (evs: StoredEvent[]) => void) => EventsOn('events', cb),
     // onOpenInbox: a to-do notification was clicked (Go: EventOpenInbox).
     onOpenInbox: (cb: () => void) => EventsOn('app.openInbox', cb),
