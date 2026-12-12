@@ -32,6 +32,8 @@ type WorkEvent struct {
 	Automated          bool     `json:"automated"`
 	DocumentID         string   `json:"documentId,omitempty"`
 	DocumentVersionID  string   `json:"documentVersionId,omitempty"`
+	// Silent is recorded but starts no department's judgment.
+	Silent bool `json:"silent,omitempty"`
 	// Batch ties together the documents one run shared at once; a
 	// department judges them together.
 	Batch string `json:"batch,omitempty"`
@@ -70,6 +72,9 @@ type deliveryTarget struct{ department, subscription string }
 // the department the event belongs to. Past the per-event limit the
 // extra judge deliveries are held.
 func routeEventTx(ctx context.Context, tx *sql.Tx, projectID string, seq int64, kind string, ev WorkEvent) error {
+	if ev.Silent {
+		return nil
+	}
 	now := Now()
 	insert := func(t deliveryTarget, purpose, status, hold string) error {
 		_, err := tx.ExecContext(ctx, `INSERT INTO event_deliveries (id, project_id, event_sequence, department_id, subscription_id, purpose, status, hold_reason, created_at, updated_at)

@@ -3,6 +3,7 @@ import {type ReactNode, useEffect, useRef, useState} from 'react';
 import {api} from './api';
 import {t} from './i18n';
 import {LiveProvider, useLoad} from './live';
+import {ProviderHoldBanner} from './views/ProviderHolds';
 import {markReady, startLagProbe} from './perf';
 import type {ProjectSummary} from './types';
 import {applyMotion, applyTheme, Banner, DetailPane, DetailProvider, Icon, REDUCED_MOTION, THEME, ToastProvider, useToast} from './ui';
@@ -237,7 +238,7 @@ function Workspace({perf}: { perf: boolean | undefined }) {
                     {navButton(t.nav.organization, Network, {view: 'org'}, route.view === 'org')}
                     {navButton(t.nav.settings, SettingsIcon, {view: 'settings'}, route.view === 'settings')}
                 </nav>
-                <main className="main" id="main" tabIndex={-1}>{main}</main>
+                <main className="main" id="main" tabIndex={-1}><ProviderHoldBanner/>{main}</main>
                 <DetailPane detail={detail} onClose={() => setDetail(null)}/>
             </div>
             {tutorialOpen ? <Tutorial onClose={closeTutorial}/> : null}

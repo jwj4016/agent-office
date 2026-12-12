@@ -3,7 +3,7 @@
 import * as Go from '../wailsjs/go/main/App';
 import {BrowserOpenURL, EventsOn} from '../wailsjs/runtime/runtime';
 import type {
-    AICall, AICallDetail, ActionResult, ArtifactContent, Assignment, CheckReport, ConfirmResult, Connection, ConnectionKind, ConnectionSettings, Delta,
+    AICall, AICallDetail, Autopilot, AutopilotDecision, ProviderHold, ActionResult, ArtifactContent, Assignment, CheckReport, ConfirmResult, Connection, ConnectionKind, ConnectionSettings, Delta,
     DesignView, ApplyResult, DetectedPaths, ExportResult, Usage, InboxItem, InstructionPreview, MessageView,
     Organization, Project, ProjectSummary, Role, RunDetail, StartResult, StoredEvent, SystemStatus, Template,
     Validation, Workflow, WorkflowSpec, AssistKind, AssistRecord,
@@ -190,6 +190,10 @@ export const api = {
     createDeskAssignee: (d: { projectId: string; name: string; connectionId: string; model: string; instructions: string }) =>
         call<IntakeDesk>(Go.CreateIntakeAssignee(d as never)),
     // projectId '' is the company.
+    submitAutopilotRequest: (projectId: string, body: string, previousId: string, pilot: Partial<Autopilot>) =>
+        call<ServiceRequest>(Go.SubmitAutopilotRequest(projectId, body, previousId, {on: true, maxCostUsd: 0, maxTokens: 0, maxRework: 0, ...pilot} as never)),
+    autopilotLog: (projectId: string, requestId: string) => call<AutopilotDecision[]>(Go.AutopilotLog(projectId, requestId)),
+    providerHolds: () => call<ProviderHold[]>(Go.ProviderHolds()),
     submitRequest: (projectId: string, body: string, previousId = '') => call<ServiceRequest>(Go.SubmitRequest(projectId, body, previousId)),
     requests: (f: { projectId?: string; all?: boolean; statuses?: string[]; limit?: number }) =>
         call<ServiceRequest[]>(Go.ListRequests({projectId: '', all: false, statuses: [], limit: 0, ...f} as never)),

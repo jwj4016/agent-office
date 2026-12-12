@@ -59,6 +59,29 @@ const (
 	stepMaxBudgetUSD = 3.0
 )
 
+// autopilotAnswer answers a question when nobody is there to.
+const autopilotAnswer = "대표가 자리를 비웠습니다. 합리적인 가정을 정해 계속 진행하고, 정한 가정을 결과물에 적어 주세요."
+
+// maxLimitAttempts bounds re-runs of a step cut off by usage limits.
+const maxLimitAttempts = 5
+
+// queueAttemptAfterLimit adds the attempt that runs once the limit resets.
+func queueAttemptAfterLimit(ctx context.Context, c *storage.Change, a *activeAttempt, row attemptRow) error {
+	if _, err := c.Tx.ExecContext(ctx, `INSERT INTO step_attempts (id, project_id, run_id, step_id, revision_round, attempt, generation, status, created_at)
+		VALUES (?, ?, ?, ?, ?, ?, ?, 'pending', ?)`, storage.NewID("att"), a.projectID, a.runID, row.StepID, row.Round, row.Attempt+1, row.Generation, storage.Now()); err != nil {
+		return err
+	}
+	return c.Emit(a.projectID, a.runID, a.id, "step.retry_requested", map[string]any{"stepId": row.StepID, "attempt": row.Attempt + 1, "reason": "limit"})
+}
+
+func truncateText(s string, n int) string {
+	r := []rune(strings.TrimSpace(s))
+	if len(r) <= n {
+		return string(r)
+	}
+	return string(r[:n]) + "…"
+}
+
 func (e *Engine) aiRequest(ctx context.Context, q querier, st *runState, n *domain.Node, snap domain.AssignmentSnapshot, a attemptRow, ws stepWorkspace, askable []domain.AssignmentSnapshot) (providers.StartRequest, error) {
 	dir := e.attemptDir(st.run.ProjectID, st.run.ID, a.ID)
 	if err := os.MkdirAll(filepath.Join(dir, "out"), 0o700); err != nil {
@@ -365,12 +388,26 @@ func (e *Engine) onEvent(a *activeAttempt, n *domain.Node, ev providers.Event) e
 				return err
 			}
 			target, _ := json.Marshal(map[string]any{"action": p.Action, "detail": p.Detail, "input": p.Input, "verdict": verdict})
-			if verdict.Allow {
+			pilot, requestID, err := storage.RunAutopilot(ctx, c.Tx, a.runID)
+			if err != nil {
+				return err
+			}
+			piloted := false
+			if _, waivable := verdict.Rules(); !verdict.Allow && pilot.On && waivable {
+				piloted = true
+			}
+			if verdict.Allow || piloted {
 				// Safe, or allowed by the service's rules: recorded as
 				// approved by the app and answered at once (6th revision).
 				reason := "자동 허용: " + verdict.Summary
 				if len(verdict.Waived) > 0 {
 					reason += " (서비스 규칙: " + strings.Join(verdict.Waived, ", ") + ")"
+				}
+				if piloted {
+					reason = "끝까지 맡기기로 허용: " + verdict.Summary + " — " + verdict.Risks[0].Reason
+					if err := c.Emit(a.projectID, a.runID, a.id, storage.EventAutopilotDecided, storage.AutopilotPayload(requestID, "tool", reason+" ("+truncateText(p.Detail, 120)+")")); err != nil {
+						return err
+					}
 				}
 				now := storage.Now()
 				if _, err := c.Tx.ExecContext(ctx, `INSERT INTO approvals (id, project_id, run_id, step_attempt_id, generation, kind, request_key, target_manifest,
@@ -418,6 +455,19 @@ func (e *Engine) onEvent(a *activeAttempt, n *domain.Node, ev providers.Event) e
 			a.mu.Lock()
 			a.questions[msg] = p.RequestID
 			a.mu.Unlock()
+			pilot, requestID, err := storage.RunAutopilot(ctx, c.Tx, a.runID)
+			if err != nil {
+				return err
+			}
+			if target == "" && pilot.On {
+				requestRef := p.RequestID
+				after = func() {
+					if err := a.respond(context.Background(), providers.Response{RequestID: requestRef, Answer: autopilotAnswer}); err != nil {
+						e.cfg.Logf("engine: autopilot answer %s: %v", a.id, err)
+					}
+				}
+				return c.Emit(a.projectID, a.runID, a.id, storage.EventAutopilotDecided, storage.AutopilotPayload(requestID, "question", "AI의 질문에 가정을 세워 진행하게 했습니다: "+truncateText(p.Detail, 200)))
+			}
 			switch {
 			case target != "" && blocked == "":
 				// Another AI answers; the attempt keeps running and
@@ -493,7 +543,20 @@ func (e *Engine) complete(ctx context.Context, a *activeAttempt, n *domain.Node,
 			if msg == "" {
 				msg = "공급자가 실패를 보고했습니다"
 			}
-			_, err = setAttemptStatus(ctx, c, st, row, StFailed, msg, StRunning, StWaitingApproval, StWaitingInput)
+			if _, err = setAttemptStatus(ctx, c, st, row, StFailed, msg, StRunning, StWaitingApproval, StWaitingInput); err != nil {
+				return err
+			}
+			if _, limited := providers.ParseLimit(msg, time.Now()); limited && row.Attempt < maxLimitAttempts {
+				if err := queueAttemptAfterLimit(ctx, c, a, row); err != nil {
+					return err
+				}
+				fresh, err := loadState(ctx, c.Tx, a.runID)
+				if err != nil {
+					return err
+				}
+				st = fresh
+				st.budgetHold = msg // waits, not failed
+			}
 		}
 		if err != nil {
 			return err

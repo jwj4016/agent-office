@@ -324,13 +324,19 @@ func queueAutoStartTx(ctx context.Context, c *Change, w domain.WorkItem, causeSe
 	if w.DepartmentID == "" {
 		return nil
 	}
-	p, err := projectTx(ctx, c.Tx, w.ProjectID)
-	if err != nil || p.Mode != domain.ModeAuto {
+	pilot, err := requestAutopilotTx(ctx, c.Tx, w.OriginRequestID)
+	if err != nil {
 		return err
 	}
-	d, err := departmentTx(ctx, c.Tx, w.ProjectID, w.DepartmentID)
-	if err != nil || !domain.ParseAutomation(d.Automation).AutoStart {
-		return err
+	if !pilot.On {
+		p, err := projectTx(ctx, c.Tx, w.ProjectID)
+		if err != nil || p.Mode != domain.ModeAuto {
+			return err
+		}
+		d, err := departmentTx(ctx, c.Tx, w.ProjectID, w.DepartmentID)
+		if err != nil || !domain.ParseAutomation(d.Automation).AutoStart {
+			return err
+		}
 	}
 	now := Now()
 	id := NewID("auto")

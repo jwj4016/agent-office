@@ -123,6 +123,11 @@ func (in *Intake) Drain(ctx context.Context) (int, error) {
 				}
 				continue
 			}
+			if held, err := db.ProviderHoldReason(ctx, desk.conn.ID); err != nil {
+				return n, err
+			} else if held != "" {
+				continue // stays queued until the limit resets
+			}
 			ok, err := db.ClaimRequest(ctx, r.ID)
 			if err != nil {
 				return n, err
@@ -267,6 +272,11 @@ func (in *Intake) process(ctx context.Context, r domain.Request, dc deskCall) er
 		if ferr := db.FinishRequestAttempt(ctx, attempt, "failed", raw, err.Error()); ferr != nil {
 			return ferr
 		}
+		if _, limited := providers.ParseLimit(err.Error(), time.Now()); limited {
+			if err := db.GiveRequestAnotherAttempt(ctx, r.ID); err != nil {
+				return err
+			}
+		}
 		return db.ReleaseRequest(ctx, r.ID, err.Error())
 	}
 	if err := db.FinishRequestAttempt(ctx, attempt, "succeeded", raw, ""); err != nil {
@@ -278,7 +288,7 @@ func (in *Intake) process(ctx context.Context, r domain.Request, dc deskCall) er
 		if err != nil {
 			return err
 		}
-		auto = p.Mode == domain.ModeAuto
+		auto = p.Mode == domain.ModeAuto || r.Autopilot.On
 	}
 	if err := db.ApplyIntakeDecision(ctx, r.ID, d, auto); err != nil {
 		if !errors.Is(err, storage.ErrInvalid) && !errors.Is(err, storage.ErrNotInProject) && !errors.Is(err, storage.ErrArchived) {

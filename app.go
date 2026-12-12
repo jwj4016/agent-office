@@ -84,6 +84,7 @@ type App struct {
 
 	// saveDialog asks where to save a file; tests replace it.
 	saveDialog func(ctx context.Context, o runtime.SaveDialogOptions) (string, error)
+	checker    *work.Checker
 	// reveal shows a file in the system's file manager; tests replace it.
 	reveal func(path string) error
 	// openFile opens a file in its default program; tests replace it.
@@ -179,7 +180,12 @@ func (a *App) startup(ctx context.Context) {
 		},
 		Share:  a.eng.ShareRunResults,
 		WakeAI: a.ai.Wake,
+		Rework: func(ctx context.Context, projectID, workItemID, feedback string) (string, error) {
+			return a.eng.StartWork(ctx, projectID, workItemID, feedback)
+		},
+		WakeCheck: func() { a.checker.Wake() },
 	})
+	a.checker = work.NewChecker(work.CheckerConfig{DB: a.db, Providers: a.providerFor, Results: a.checkedResults, Wake: a.auto.Wake})
 	a.work = work.New(a.db, work.Judge(a.db, a.ai.Wake))
 	a.sched = work.NewScheduler(a.db, nil)
 	a.intake = work.NewIntake(work.IntakeConfig{
@@ -230,6 +236,11 @@ func (a *App) startup(ctx context.Context) {
 			log.Printf("work ai stopped: %v", err)
 		}
 		close(a.aiDone)
+	}()
+	go func() {
+		if err := a.checker.Run(ectx); err != nil {
+			log.Printf("result checker: %v", err)
+		}
 	}()
 	go func() {
 		if err := a.auto.Run(ectx); err != nil {
@@ -300,7 +311,11 @@ func (a *App) providerFor(c domain.ProviderConnection) (providers.Provider, erro
 	if err != nil {
 		return nil, err
 	}
-	return providers.Recorded(p, a.db, log.Printf), nil
+	return providers.Recorded(p, a.db, log.Printf, func(until time.Time, reason string) {
+		if err := a.db.HoldProvider(a.ctx, c.ID, reason, until); err != nil {
+			log.Printf("provider hold: %v", err)
+		}
+	}), nil
 }
 
 func (a *App) connectionProvider(c domain.ProviderConnection) (providers.Provider, error) {
@@ -1436,6 +1451,48 @@ func (a *App) GetWorkflowAssist(id string) (storage.AssistRecord, error) {
 	}
 	rec, err := a.db.Assist(a.ctx, id)
 	return rec, uiErr(err)
+}
+
+// checkedResults reads a run's valid results for the checking AI.
+func (a *App) checkedResults(ctx context.Context, projectID, runID string) ([]work.CheckedResult, error) {
+	d, err := a.eng.RunDetail(ctx, projectID, runID)
+	if err != nil {
+		return nil, err
+	}
+	var out []work.CheckedResult
+	for _, st := range d.Steps {
+		for _, art := range st.Artifacts {
+			if art.Validity != "valid" {
+				continue
+			}
+			c, err := a.eng.ReadArtifact(ctx, projectID, art.ID)
+			if err != nil {
+				return nil, err
+			}
+			if !c.Binary {
+				out = append(out, work.CheckedResult{Key: art.OutputKey, Text: c.Content})
+			}
+		}
+	}
+	return out, nil
+}
+
+// ProviderHolds lists the AI connections waiting for a usage limit to reset.
+func (a *App) ProviderHolds() ([]storage.ProviderHold, error) {
+	if err := a.ready(); err != nil {
+		return nil, err
+	}
+	h, err := a.db.ProviderHolds(a.ctx)
+	return h, uiErr(err)
+}
+
+// AutopilotLog lists what the app decided in the person's place for a request.
+func (a *App) AutopilotLog(projectID, requestID string) ([]storage.AutopilotDecision, error) {
+	if err := a.ready(); err != nil {
+		return nil, err
+	}
+	l, err := a.db.AutopilotLog(a.ctx, projectID, requestID)
+	return l, uiErr(err)
 }
 
 // AICalls lists what was sent to AIs for a service, newest first; an empty

@@ -7,7 +7,7 @@ vi.mock('../api', () => ({api: fakeApi, errorText: (e: unknown) => String(e)}));
 import {LiveProvider} from '../live';
 import type {ServiceRequest} from '../types';
 import {Paged, ToastProvider} from '../ui';
-import {RequestList} from './Requests';
+import {RequestComposer, RequestList} from './Requests';
 
 const numbers = (n: number) => Array.from({length: n}, (_, i) => `항목${i + 1}`);
 const List = ({items, resetKey, start}: { items: string[]; resetKey?: string; start?: 'first' | 'last' }) => (
@@ -108,3 +108,46 @@ describe('RequestList', () => {
         expect(screen.getAllByRole('article')).toHaveLength(2);
     });
 });
+
+describe('leaving a request to run alone', () => {
+    beforeEach(() => vi.clearAllMocks());
+    const composer = () => render(<LiveProvider><ToastProvider><RequestComposer projectId="prj"/></ToastProvider></LiveProvider>);
+
+    it('sends an ordinary request unless asked', async () => {
+        fakeApi.submitRequest.mockResolvedValue({} as never);
+        composer();
+        fireEvent.change(screen.getByRole('textbox'), {target: {value: '해 줘'}});
+        await act(async () => fireEvent.click(screen.getByRole('button', {name: '요청 보내기'})));
+        expect(fakeApi.submitRequest).toHaveBeenCalledWith('prj', '해 줘', '');
+        expect(fakeApi.submitAutopilotRequest).not.toHaveBeenCalled();
+    });
+
+    it('sends the budget it was given', async () => {
+        fakeApi.submitAutopilotRequest.mockResolvedValue({} as never);
+        composer();
+        fireEvent.change(screen.getByRole('textbox'), {target: {value: '해 줘'}});
+        fireEvent.click(screen.getByRole('checkbox', {name: /끝까지 맡기기/}));
+        fireEvent.change(screen.getByLabelText(/비용 상한/), {target: {value: '3'}});
+        await act(async () => fireEvent.click(screen.getByRole('button', {name: '끝까지 맡기기'})));
+        expect(fakeApi.submitAutopilotRequest).toHaveBeenCalledWith('prj', '해 줘', '', {maxCostUsd: 3});
+    });
+
+    it('will not send without a budget', () => {
+        composer();
+        fireEvent.change(screen.getByRole('textbox'), {target: {value: '해 줘'}});
+        fireEvent.click(screen.getByRole('checkbox', {name: /끝까지 맡기기/}));
+        fireEvent.change(screen.getByLabelText(/비용 상한/), {target: {value: ''}});
+        expect(screen.getByRole('button', {name: '끝까지 맡기기'})).toBeDisabled();
+    });
+
+    it('marks the request and shows what was decided in the person\u2019s place', async () => {
+        fakeApi.requests.mockResolvedValue([request({id: 'a', status: 'done', autopilot: {on: true, maxCostUsd: 5, maxTokens: 1, maxRework: 2}})] as never);
+        fakeApi.autopilotLog.mockResolvedValue([{kind: 'check', detail: '결과를 AI가 검증해 완료했습니다', at: '2026-11-09T10:00:00Z'}] as never);
+        render(<LiveProvider><ToastProvider><RequestList projectId="prj" empty="없음"/></ToastProvider></LiveProvider>);
+        const card = await screen.findByRole('article');
+        expect(within(card).getByText('끝까지 맡김')).toBeInTheDocument();
+        fireEvent.click(within(card).getByRole('button', {name: /자세히 보기/}));
+        expect(await within(card).findByText('AI가 대신 결정한 일 1건')).toBeInTheDocument();
+    });
+});
+

@@ -188,6 +188,9 @@ func (a *AI) process(ctx context.Context, job storage.AIJob) error {
 		if ferr := db.FinishAIAttempt(ctx, attempt, "failed", err.Error()); ferr != nil {
 			return ferr
 		}
+		if _, limited := providers.ParseLimit(err.Error(), time.Now()); limited {
+			return db.RequeueAIJobAfterLimit(ctx, job.ID) // runs again once the limit resets
+		}
 		if job.Attempts+1 < job.MaxAttempts {
 			return db.FinishAIJob(ctx, job.ID, storage.JobPending, nil, "", "") // automatic retry
 		}

@@ -114,7 +114,7 @@ func drainEvents(s Session) []Event {
 
 func TestRecordedKeepsWhatWasSentAndHowItEnded(t *testing.T) {
 	rec := newFakeRecorder()
-	p := Recorded(&stubProvider{events: finished(StatusFailed)}, rec, t.Logf)
+	p := Recorded(&stubProvider{events: finished(StatusFailed)}, rec, t.Logf, nil)
 	s, err := p.Start(context.Background(), recordedRequest())
 	if err != nil {
 		t.Fatal(err)
@@ -142,7 +142,7 @@ func TestRecordedKeepsWhatWasSentAndHowItEnded(t *testing.T) {
 
 func TestRecordedUsesTheCallersSourceForCallsOutsideRuns(t *testing.T) {
 	rec := newFakeRecorder()
-	p := Recorded(&stubProvider{events: finished(StatusSucceeded)}, rec, t.Logf)
+	p := Recorded(&stubProvider{events: finished(StatusSucceeded)}, rec, t.Logf, nil)
 	ctx := WithCallSource(context.Background(), CallSource{ProjectID: "prj-real", Kind: "judgment", JobID: "job"})
 	ctx = WithCallSource(ctx, CallSource{Title: "판단 AI"})
 	s, err := p.Start(ctx, StartRequest{ProjectID: jobProject, RunID: jobProject, StepAttemptID: "design-1", StepID: "result", Prompt: "질문"})
@@ -159,7 +159,7 @@ func TestRecordedUsesTheCallersSourceForCallsOutsideRuns(t *testing.T) {
 
 func TestRecordedSkipsTheConnectionCheck(t *testing.T) {
 	rec := newFakeRecorder()
-	p := Recorded(&stubProvider{}, rec, t.Logf)
+	p := Recorded(&stubProvider{}, rec, t.Logf, nil)
 	s, err := p.Start(context.Background(), StartRequest{ProjectID: connectionTestProject, RunID: "x", StepAttemptID: "y"})
 	if err != nil {
 		t.Fatal(err)
@@ -173,7 +173,7 @@ func TestRecordedSkipsTheConnectionCheck(t *testing.T) {
 func TestRecordingFailureDoesNotStopTheCall(t *testing.T) {
 	rec := newFakeRecorder()
 	rec.startErr = errors.New("disk full")
-	p := Recorded(&stubProvider{events: finished(StatusSucceeded)}, rec, t.Logf)
+	p := Recorded(&stubProvider{events: finished(StatusSucceeded)}, rec, t.Logf, nil)
 	s, err := p.Start(context.Background(), recordedRequest())
 	if err != nil {
 		t.Fatal(err)
@@ -185,7 +185,7 @@ func TestRecordingFailureDoesNotStopTheCall(t *testing.T) {
 
 func TestRecordedNotesACallThatCouldNotStart(t *testing.T) {
 	rec := newFakeRecorder()
-	p := Recorded(&stubProvider{err: errors.New("no node")}, rec, t.Logf)
+	p := Recorded(&stubProvider{err: errors.New("no node")}, rec, t.Logf, nil)
 	if _, err := p.Start(context.Background(), recordedRequest()); err == nil {
 		t.Fatal("want the start error")
 	}
@@ -203,7 +203,7 @@ func TestRecordedFinishesAfterTheReaderLeaves(t *testing.T) {
 		evs = append(evs, event(KindMessage, TextPayload{Text: "x"}))
 	}
 	evs = append(evs, event(KindCompleted, CompletedPayload{Status: StatusCancelled}))
-	p := Recorded(&stubProvider{events: evs, release: make(chan struct{})}, rec, t.Logf)
+	p := Recorded(&stubProvider{events: evs, release: make(chan struct{})}, rec, t.Logf, nil)
 	s, err := p.Start(context.Background(), recordedRequest())
 	if err != nil {
 		t.Fatal(err)

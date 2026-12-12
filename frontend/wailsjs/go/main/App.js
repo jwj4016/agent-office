@@ -66,6 +66,10 @@ export function AskCollab(arg1, arg2, arg3) {
   return window['go']['main']['App']['AskCollab'](arg1, arg2, arg3);
 }
 
+export function AutopilotLog(arg1, arg2) {
+  return window['go']['main']['App']['AutopilotLog'](arg1, arg2);
+}
+
 export function CancelCollab(arg1, arg2, arg3) {
   return window['go']['main']['App']['CancelCollab'](arg1, arg2, arg3);
 }
@@ -426,6 +430,10 @@ export function ProposeOrganization(arg1) {
   return window['go']['main']['App']['ProposeOrganization'](arg1);
 }
 
+export function ProviderHolds() {
+  return window['go']['main']['App']['ProviderHolds']();
+}
+
 export function ReadArtifact(arg1, arg2) {
   return window['go']['main']['App']['ReadArtifact'](arg1, arg2);
 }
@@ -636,6 +644,10 @@ export function StartWork(arg1, arg2, arg3) {
 
 export function StartWorkflowAssist(arg1) {
   return window['go']['main']['App']['StartWorkflowAssist'](arg1);
+}
+
+export function SubmitAutopilotRequest(arg1, arg2, arg3, arg4) {
+  return window['go']['main']['App']['SubmitAutopilotRequest'](arg1, arg2, arg3, arg4);
 }
 
 export function SubmitHumanResult(arg1, arg2, arg3, arg4) {

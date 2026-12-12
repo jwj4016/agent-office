@@ -153,6 +153,20 @@ func (a *App) RemoveIntakeDesk(projectID string) error {
 
 // SubmitRequest asks the company (projectID "") or a service. previousID
 // continues an earlier request of the same place.
+// SubmitAutopilotRequest takes a request to be run to the end without a
+// person, within the limits given.
+func (a *App) SubmitAutopilotRequest(projectID, body, previousID string, pilot domain.Autopilot) (domain.Request, error) {
+	if err := a.ready(); err != nil {
+		return domain.Request{}, err
+	}
+	pilot.On = true
+	r, err := a.db.SubmitRequest(a.ctx, domain.Request{ProjectID: projectID, Body: body, PreviousID: previousID, Autopilot: pilot})
+	if err == nil {
+		a.intake.Wake()
+	}
+	return r, uiErr(err)
+}
+
 func (a *App) SubmitRequest(projectID, body, previousID string) (domain.Request, error) {
 	if err := a.ready(); err != nil {
 		return domain.Request{}, err

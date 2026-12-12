@@ -60,13 +60,18 @@ export function RequestComposer({projectId, services, previous, onSent}: {
 }) {
     const [body, setBody] = useState('');
     const [target, setTarget] = useState('');
+    const [alone, setAlone] = useState(false);
+    const [cost, setCost] = useState('5');
     const action = useAction();
     const toast = useToast();
     const where = services ? target : projectId;
+    const budget = Number(cost);
     const send = () => action.run(async () => {
-        await api.submitRequest(where, body, previous?.id ?? '');
+        if (alone) await api.submitAutopilotRequest(where, body, previous?.id ?? '', {maxCostUsd: budget});
+        else await api.submitRequest(where, body, previous?.id ?? '');
         setBody('');
-        toast('요청을 보냈습니다. 접수 담당이 보고 처리합니다');
+        setAlone(false);
+        toast(alone ? '끝까지 맡겼습니다. 끝나면 완료 보고가 옵니다' : '요청을 보냈습니다. 접수 담당이 보고 처리합니다');
         onSent?.();
     });
     return (
@@ -84,8 +89,19 @@ export function RequestComposer({projectId, services, previous, onSent}: {
                     </select>
                 </Field>
             ) : null}
+            <label className="check block">
+                <input type="checkbox" checked={alone} onChange={(e) => setAlone(e.target.checked)}/>
+                <span>끝까지 맡기기
+                    <span className="choice-desc" style={{display: 'block'}}>승인을 기다리지 않습니다. 별도 AI가 결과를 검증하고, 부족하면 다시 실행합니다. 코드 내보내기처럼 되돌리기 어려운 조치와 위험한 명령은 멈추고 묻습니다.</span>
+                </span>
+            </label>
+            {alone ? (
+                <Field label="맡길 비용 상한 (USD)" hint="여기에 닿으면 멈추고 내 할 일로 넘깁니다. 비용을 알려 주지 않는 연결(Codex)은 토큰 2,000만 개까지입니다.">
+                    <input type="number" min="0.5" step="0.5" value={cost} style={{maxWidth: 140}} onChange={(e) => setCost(e.target.value)}/>
+                </Field>
+            ) : null}
             <div className="row">
-                <Button variant="primary" icon={Send} disabled={!body.trim()} busy={action.busy} onClick={send}>요청 보내기</Button>
+                <Button variant="primary" icon={Send} disabled={!body.trim() || (alone && !(budget > 0))} busy={action.busy} onClick={send}>{alone ? '끝까지 맡기기' : '요청 보내기'}</Button>
             </div>
             <ErrorBox error={action.error}/>
         </div>
@@ -120,6 +136,7 @@ export function RequestCard({req, onChanged, onOpenWork, nested, collapsible}: {
                     <strong className={`pre${showAll ? '' : ' clamp-2'}`}>{req.body}</strong>
                 </div>
                 <span className="row nowrap" style={{flex: 'none'}}>
+                    {req.autopilot?.on ? <StatusBadge tone="ai">끝까지 맡김</StatusBadge> : null}
                     <StatusBadge tone={requestTone[req.status]}>{requestStatusLabel[req.status]}</StatusBadge>
                 </span>
             </div>
@@ -171,6 +188,7 @@ export function RequestCard({req, onChanged, onOpenWork, nested, collapsible}: {
                 </div>
             ) : null}
 
+            {req.autopilot?.on && req.projectId ? <AutopilotLog projectId={req.projectId} requestId={req.id}/> : null}
             {req.items.filter((i) => i.kind === 'action').map((i) => <ActionItem key={i.id} req={req} item={i} onChanged={onChanged}/>)}
             {req.items.filter((i) => i.kind === 'work').map((i) => (
                 <WorkProposalItem key={i.id} req={req} item={i} look={look.data} onChanged={onChanged} onOpenWork={onOpenWork}/>
@@ -196,6 +214,24 @@ export function RequestCard({req, onChanged, onOpenWork, nested, collapsible}: {
                              onClick={() => setUnfolded(!showAll)}>{showAll ? '접기' : '자세히 보기'}</button></div>
             ) : null}
         </article>
+    );
+}
+
+const decisionKind: Record<string, string> = {tool: '도구 허용', question: '질문 처리', check: '결과 검증', rework: '다시 실행'};
+
+// AutopilotLog is what was decided in the person's place, to read afterwards.
+function AutopilotLog({projectId, requestId}: { projectId: string; requestId: string }) {
+    const log = useLoad(() => api.autopilotLog(projectId, requestId), [projectId, requestId], projectId);
+    if (!log.data?.length) return null;
+    return (
+        <details className="card subtle tight">
+            <summary className="small">AI가 대신 결정한 일 {log.data.length}건</summary>
+            <Paged items={log.data} pageSize={8} label="대신 결정한 일">{(page) => (
+                <ul className="stack tight small" style={{listStyle: 'none', padding: 0, margin: 0}}>
+                    {page.map((d, i) => <li key={`${d.at}-${i}`}><strong>{decisionKind[d.kind] ?? d.kind}</strong> <span className="muted xsmall">{relativeTime(d.at)}</span><div className="pre">{d.detail}</div></li>)}
+                </ul>
+            )}</Paged>
+        </details>
     );
 }
 

@@ -787,6 +787,7 @@ func insertWorkTx(ctx context.Context, c *Change, w domain.WorkItem, origin work
 		return "", err
 	}
 	if originSeq > 0 && w.Kind == domain.WorkTask {
+		w.OriginRequestID = origin.Request
 		return w.ID, queueAutoStartTx(ctx, c, w, originSeq)
 	}
 	return w.ID, nil
@@ -954,6 +955,7 @@ func setWorkStatusTx(ctx context.Context, c *Change, cur domain.WorkItem, status
 	// to; other status changes stay in the item's history only.
 	ev := workEventFor(cur)
 	ev.Note = reason
+	ev.Silent = author == AutopilotAuthor
 	var err error
 	switch {
 	case status == domain.WorkDone && cur.Status != domain.WorkDone:

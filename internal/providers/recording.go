@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"sync"
+	"time"
 )
 
 // connectionTestProject marks the connection check's one-word call, which
@@ -77,14 +78,16 @@ type CallRecorder interface {
 }
 
 // Recorded makes p store every call's instructions, prompt and outcome.
-func Recorded(p Provider, rec CallRecorder, logf func(string, ...any)) Provider {
-	return &recordedProvider{Provider: p, rec: rec, logf: logf}
+func Recorded(p Provider, rec CallRecorder, logf func(string, ...any), onLimit func(until time.Time, reason string)) Provider {
+	return &recordedProvider{Provider: p, rec: rec, logf: logf, onLimit: onLimit}
 }
 
 type recordedProvider struct {
 	Provider
 	rec  CallRecorder
 	logf func(string, ...any)
+	// onLimit hears that the account hit a usage limit.
+	onLimit func(until time.Time, reason string)
 }
 
 func (p *recordedProvider) Start(ctx context.Context, req StartRequest) (Session, error) {
@@ -113,7 +116,7 @@ func (p *recordedProvider) record(ctx context.Context, req StartRequest, start f
 		}
 		return nil, err
 	}
-	return watchCall(store, s, id, p.rec, p.logf), nil
+	return watchCall(store, s, id, p.rec, p.logf, p.onLimit), nil
 }
 
 func callRecordFor(ctx context.Context, provider string, req StartRequest) CallRecord {
@@ -163,13 +166,19 @@ func (s *recordedSession) Cancel(ctx context.Context) error {
 	return s.Session.Cancel(ctx)
 }
 
-func watchCall(store context.Context, inner Session, id string, rec CallRecorder, logf func(string, ...any)) Session {
+func watchCall(store context.Context, inner Session, id string, rec CallRecorder, logf func(string, ...any), onLimit func(time.Time, string)) Session {
 	s := &recordedSession{Session: inner, out: make(chan Event, 256), cancelled: make(chan struct{})}
 	go func() {
 		defer close(s.out)
 		r := CallResult{Status: StatusInterrupted}
 		for ev := range inner.Events() {
 			noteEvent(&r, ev)
+			// Before the reader hears of the end, so it finds the hold.
+			if ev.Kind == KindCompleted && r.Status == StatusFailed && onLimit != nil {
+				if until, ok := ParseLimit(r.Error, time.Now()); ok {
+					onLimit(until, r.Error)
+				}
+			}
 			s.forward(ev)
 		}
 		if err := rec.FinishCall(store, id, r); err != nil {

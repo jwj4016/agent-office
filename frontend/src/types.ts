@@ -7,6 +7,10 @@ export type Project = {
     createdAt: string; updatedAt: string;
 };
 
+export type Autopilot = { on: boolean; maxCostUsd: number; maxTokens: number; maxRework: number };
+export type ProviderHold = { connectionId: string; name: string; reason: string; until: string };
+export type AutopilotDecision = { kind: string; detail: string; at: string };
+
 export type AICall = {
     sequence: number; id: string; projectId: string; kind: string; title: string; runId: string; stepAttemptId: string; jobId: string;
     provider: string; model: string; status: string; error: string; promptChars: number; instructionChars: number;
@@ -527,6 +531,7 @@ export type RequestItem = {
     decisionNote: string; decidedAt: string; createdAt: string;
 };
 export type ServiceRequest = {
+    autopilot?: Autopilot;
     id: string; organizationId: string; projectId: string; projectName: string; parentId: string; previousId: string; body: string;
     status: RequestStatus; outcome: RequestOutcome; round: number; answer: string; question: string; reply: string; reason: string;
     error: string; holdReason: string; maxAttempts: number; attempts: number; createdAt: string; updatedAt: string; closedAt: string;

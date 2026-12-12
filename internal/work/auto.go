@@ -28,6 +28,10 @@ type AutoConfig struct {
 	Share func(ctx context.Context, projectID, runID string, causeSeq int64) (int, error)
 	// WakeAI asks an AI lane to look for jobs (a plan to write).
 	WakeAI func(lane string)
+	// Rework runs a work item again with a change request.
+	Rework func(ctx context.Context, projectID, workItemID, feedback string) (string, error)
+	// WakeCheck tells the result checker there is a run to check.
+	WakeCheck func()
 }
 
 // AutoStarter takes work made from events in auto-mode services through
@@ -200,6 +204,11 @@ func (s *AutoStarter) step(ctx context.Context, a storage.AutoStart) (bool, erro
 		if status == "running" || status == "waiting" || status == "paused" {
 			return false, nil
 		}
+		if pilot, requestID, err := db.WorkAutopilot(ctx, w.ID); err != nil {
+			return false, err
+		} else if pilot.On {
+			return s.finishPiloted(ctx, a, w, status, pilot, requestID)
+		}
 		note := fmt.Sprintf("실행이 끝났습니다(%s). 결과는 사람이 확인합니다", status)
 		if status == "succeeded" {
 			dept, err := db.Department(ctx, a.ProjectID, w.DepartmentID)
@@ -256,6 +265,24 @@ func (s *AutoStarter) workIssue(ctx context.Context, w domain.WorkItem) (string,
 	if p.Status == "archived" {
 		return "보관된 서비스의 업무는 자동으로 시작하지 않습니다", nil
 	}
+	pilot, requestID, err := db.WorkAutopilot(ctx, w.ID)
+	if err != nil {
+		return "", err
+	}
+	if pilot.On {
+		if w.ReviewBeforeStart {
+			return "이 업무는 ‘시작 전 검토’가 켜져 있어 사람이 시작합니다", nil
+		}
+		if w.DepartmentID == "" {
+			return "담당 부서가 없어 자동으로 시작하지 않습니다", nil
+		}
+		if s.cfg.Hold != nil {
+			if hold, err := s.cfg.Hold(ctx, w.ProjectID); err != nil || hold != "" {
+				return "예산 때문에 자동으로 시작하지 않았습니다: " + hold, err
+			}
+		}
+		return s.pilotBudgetIssue(ctx, pilot, requestID)
+	}
 	if p.Mode != domain.ModeAuto {
 		return "서비스가 자동 모드가 아니어서 사람이 시작합니다", nil
 	}
@@ -293,6 +320,9 @@ func (s *AutoStarter) workIssue(ctx context.Context, w domain.WorkItem) (string,
 
 // connectionIssue checks that automatic work may use an AI's connection.
 func (s *AutoStarter) connectionIssue(ctx context.Context, w domain.WorkItem, ai domain.Assignment) (string, error) {
+	if pilot, _, err := s.cfg.DB.WorkAutopilot(ctx, w.ID); err != nil || pilot.On {
+		return "", err
+	}
 	p, err := s.cfg.DB.Project(ctx, w.ProjectID)
 	if err != nil {
 		return "", err
@@ -325,6 +355,10 @@ func (s *AutoStarter) planIssue(ctx context.Context, w domain.WorkItem) (string,
 		return "", err
 	}
 	rules := domain.ParseAutomation(dept.Automation)
+	pilot, _, err := db.WorkAutopilot(ctx, w.ID)
+	if err != nil {
+		return "", err
+	}
 	type step struct {
 		assignment string
 		outputs    []domain.Output
@@ -332,7 +366,7 @@ func (s *AutoStarter) planIssue(ctx context.Context, w domain.WorkItem) (string,
 	var steps []step
 	assignees := map[string]domain.Assignment{}
 	if plan.WorkflowVersionID != "" {
-		if !slices.Contains(rules.WorkflowVersionIDs, plan.WorkflowVersionID) {
+		if !pilot.On && !slices.Contains(rules.WorkflowVersionIDs, plan.WorkflowVersionID) {
 			return dept.Name + "의 자동화 규칙이 이 업무 흐름 버전의 자동 실행을 허용하지 않습니다", nil
 		}
 		v, err := db.WorkflowVersion(ctx, w.ProjectID, plan.WorkflowVersionID)
@@ -373,7 +407,7 @@ func (s *AutoStarter) planIssue(ctx context.Context, w domain.WorkItem) (string,
 			return issue, err
 		}
 		for _, o := range st.outputs {
-			if !rules.AllowsOutput(o.Type) {
+			if !pilot.On && !rules.AllowsOutput(o.Type) {
 				return fmt.Sprintf("결과 형식 ‘%s’은(는) %s의 자동 작업 범위 밖입니다", outputLabel(o.Type), dept.Name), nil
 			}
 		}

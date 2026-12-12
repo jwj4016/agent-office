@@ -40,6 +40,8 @@ export function ApplyWorkflowAssist(arg1:string):Promise<domain.Workflow>;
 
 export function AskCollab(arg1:string,arg2:string,arg3:string):Promise<storage.CollabRequest>;
 
+export function AutopilotLog(arg1:string,arg2:string):Promise<Array<storage.AutopilotDecision>>;
+
 export function CancelCollab(arg1:string,arg2:string,arg3:string):Promise<storage.CollabRequest>;
 
 export function CancelRequest(arg1:string,arg2:string):Promise<void>;
@@ -220,6 +222,8 @@ export function ProjectUsage(arg1:string):Promise<engine.Usage>;
 
 export function ProposeOrganization(arg1:string):Promise<main.OrgView>;
 
+export function ProviderHolds():Promise<Array<storage.ProviderHold>>;
+
 export function ReadArtifact(arg1:string,arg2:string):Promise<engine.ArtifactContent>;
 
 export function ReadDocumentVersion(arg1:string,arg2:string):Promise<engine.DocumentContent>;
@@ -325,6 +329,8 @@ export function StartRun(arg1:string,arg2:string):Promise<main.StartResult>;
 export function StartWork(arg1:string,arg2:string,arg3:string):Promise<main.StartResult>;
 
 export function StartWorkflowAssist(arg1:design.AssistInput):Promise<storage.AssistRecord>;
+
+export function SubmitAutopilotRequest(arg1:string,arg2:string,arg3:string,arg4:domain.Autopilot):Promise<domain.Request>;
 
 export function SubmitHumanResult(arg1:string,arg2:string,arg3:number,arg4:Record<string, string>):Promise<main.ActionResult>;
 

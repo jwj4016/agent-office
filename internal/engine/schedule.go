@@ -229,6 +229,12 @@ func (e *Engine) startStep(ctx context.Context, st *runState, n *domain.Node) (b
 		st.budgetHold = u.HoldReason // held, not failed: a person raises the limit
 		return false, nil
 	}
+	if held, err := e.db.ProviderHoldReason(ctx, a.ConnectionID); err != nil {
+		return false, err
+	} else if held != "" {
+		st.budgetHold = held // starts by itself once the limit resets
+		return false, nil
+	}
 	app, project := e.activeCounts(st.run.ProjectID)
 	if app >= e.cfg.MaxActive || project >= e.cfg.ProjectMaxActive {
 		return false, nil

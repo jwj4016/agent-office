@@ -660,6 +660,24 @@ export namespace domain {
 		    return a;
 		}
 	}
+	export class Autopilot {
+	    on: boolean;
+	    maxCostUsd: number;
+	    maxTokens: number;
+	    maxRework: number;
+	
+	    static createFrom(source: any = {}) {
+	        return new Autopilot(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.on = source["on"];
+	        this.maxCostUsd = source["maxCostUsd"];
+	        this.maxTokens = source["maxTokens"];
+	        this.maxRework = source["maxRework"];
+	    }
+	}
 	export class Branch {
 	    operator: string;
 	    value?: number[];
@@ -1388,6 +1406,7 @@ export namespace domain {
 	    goalTitle?: string;
 	    report?: string;
 	    reportReadAt?: string;
+	    autopilot: Autopilot;
 	    items: RequestItem[];
 	    children: Request[];
 	
@@ -1424,6 +1443,7 @@ export namespace domain {
 	        this.goalTitle = source["goalTitle"];
 	        this.report = source["report"];
 	        this.reportReadAt = source["reportReadAt"];
+	        this.autopilot = this.convertValues(source["autopilot"], Autopilot);
 	        this.items = this.convertValues(source["items"], RequestItem);
 	        this.children = this.convertValues(source["children"], Request);
 	    }
@@ -3785,6 +3805,22 @@ export namespace storage {
 	        this.status = source["status"];
 	    }
 	}
+	export class AutopilotDecision {
+	    kind: string;
+	    detail: string;
+	    at: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new AutopilotDecision(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.kind = source["kind"];
+	        this.detail = source["detail"];
+	        this.at = source["at"];
+	    }
+	}
 	export class CollabAcceptance {
 	    existingWorkItemId: string;
 	    title: string;
@@ -3966,6 +4002,7 @@ export namespace storage {
 	    automated: boolean;
 	    documentId?: string;
 	    documentVersionId?: string;
+	    silent?: boolean;
 	    batch?: string;
 	    scheduleSlot?: string;
 	
@@ -3989,6 +4026,7 @@ export namespace storage {
 	        this.automated = source["automated"];
 	        this.documentId = source["documentId"];
 	        this.documentVersionId = source["documentVersionId"];
+	        this.silent = source["silent"];
 	        this.batch = source["batch"];
 	        this.scheduleSlot = source["scheduleSlot"];
 	    }
@@ -4660,6 +4698,24 @@ export namespace storage {
 	        this.doneCriteria = source["doneCriteria"];
 	        this.categories = source["categories"];
 	        this.priority = source["priority"];
+	    }
+	}
+	export class ProviderHold {
+	    connectionId: string;
+	    name: string;
+	    reason: string;
+	    until: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new ProviderHold(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.connectionId = source["connectionId"];
+	        this.name = source["name"];
+	        this.reason = source["reason"];
+	        this.until = source["until"];
 	    }
 	}
 	export class RequestFilter {

@@ -193,16 +193,17 @@ const requestCols = `r.id, r.organization_id, COALESCE(r.project_id, ''), COALES
 	COALESCE((SELECT json_extract(s.result, '$.name') FROM desk_staffing s WHERE s.request_id = r.id AND s.kind = 'create' AND s.status = 'succeeded'
 		ORDER BY s.started_at DESC LIMIT 1), ''),
 	COALESCE(r.goal_plan, ''), COALESCE(r.goal_id, ''), COALESCE((SELECT g.title FROM work_items g WHERE g.id = r.goal_id), ''),
-	COALESCE(r.report, ''), COALESCE(r.report_read_at, '')`
+	COALESCE(r.report, ''), COALESCE(r.report_read_at, ''), r.autopilot`
 
 const requestFrom = ` FROM requests r LEFT JOIN projects p ON p.id = r.project_id`
 
 func scanRequest(s interface{ Scan(...any) error }) (domain.Request, error) {
 	var r domain.Request
-	var goal string
+	var goal, autopilot string
 	err := s.Scan(&r.ID, &r.OrganizationID, &r.ProjectID, &r.ProjectName, &r.ParentID, &r.PreviousID, &r.Body, &r.Status, &r.Outcome, &r.Round,
 		&r.Answer, &r.Question, &r.Reply, &r.Reason, &r.Error, &r.HoldReason, &r.MaxAttempts, &r.Attempts, &r.CreatedAt, &r.UpdatedAt, &r.ClosedAt, &r.StaffedDesk,
-		&goal, &r.GoalID, &r.GoalTitle, &r.Report, &r.ReportReadAt)
+		&goal, &r.GoalID, &r.GoalTitle, &r.Report, &r.ReportReadAt, &autopilot)
+	r.Autopilot = autopilotOf(autopilot)
 	if goal != "" {
 		var g domain.GoalPayload
 		if json.Unmarshal([]byte(goal), &g) == nil {
@@ -379,6 +380,9 @@ func (db *DB) SubmitRequest(ctx context.Context, r domain.Request) (domain.Reque
 	if len([]rune(r.Body)) > maxRequestBody {
 		return r, invalid("요청은 %d자까지 쓸 수 있습니다", maxRequestBody)
 	}
+	if r.Autopilot.On {
+		r.Autopilot = r.Autopilot.Normalized()
+	}
 	r.ID = NewID("req")
 	err := db.requestChange(ctx, func(c *Change) error {
 		if r.ProjectID != "" {
@@ -392,9 +396,10 @@ func (db *DB) SubmitRequest(ctx context.Context, r domain.Request) (domain.Reque
 			}
 		}
 		now := Now()
-		if _, err := c.Tx.ExecContext(ctx, `INSERT INTO requests (id, organization_id, project_id, previous_id, body, status, created_at, updated_at)
-			VALUES (?, ?, NULLIF(?, ''), NULLIF(?, ''), ?, 'received', ?, ?)`,
-			r.ID, domain.DefaultOrganizationID, r.ProjectID, r.PreviousID, r.Body, now, now); err != nil {
+		pilot, _ := json.Marshal(r.Autopilot)
+		if _, err := c.Tx.ExecContext(ctx, `INSERT INTO requests (id, organization_id, project_id, previous_id, body, status, autopilot, created_at, updated_at)
+			VALUES (?, ?, NULLIF(?, ''), NULLIF(?, ''), ?, 'received', ?, ?, ?)`,
+			r.ID, domain.DefaultOrganizationID, r.ProjectID, r.PreviousID, r.Body, string(pilot), now, now); err != nil {
 			return err
 		}
 		return emitRequestTx(c, r.ProjectID, r.ID, domain.ReqReceived)
@@ -666,8 +671,8 @@ func (db *DB) ApplyIntakeDecision(ctx context.Context, id string, d domain.Intak
 				// child goes first with the item id it will get.
 				raw, _ := json.Marshal(rt)
 				itemID = NewID("rqi")
-				if _, err := c.Tx.ExecContext(ctx, `INSERT INTO requests (id, organization_id, project_id, parent_id, parent_item_id, body, status, created_at, updated_at)
-					VALUES (?, ?, ?, ?, ?, ?, 'received', ?, ?)`, childID, r.OrganizationID, rt.ProjectID, id, itemID, body, now, now); err != nil {
+				if _, err := c.Tx.ExecContext(ctx, `INSERT INTO requests (id, organization_id, project_id, parent_id, parent_item_id, body, status, autopilot, created_at, updated_at)
+					SELECT ?, ?, ?, ?, ?, ?, 'received', autopilot, ?, ? FROM requests WHERE id = ?`, childID, r.OrganizationID, rt.ProjectID, id, itemID, body, now, now, id); err != nil {
 					return err
 				}
 				if _, err := c.Tx.ExecContext(ctx, `INSERT INTO request_items (id, request_id, round, position, kind, payload, status,

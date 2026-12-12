@@ -187,6 +187,9 @@ func (in *Intake) servicePrompt(ctx context.Context, r domain.Request, dc deskCa
 	if p.Mode == domain.ModeAuto {
 		mode = "자동 모드(제안한 업무가 바로 등록됨)"
 	}
+	if r.Autopilot.On {
+		mode = "끝까지 맡기기(제안한 업무가 바로 등록·실행되고 대표는 끝날 때까지 보지 않는다. 합리적인 가정으로 진행할 수 있으면 question을 쓰지 않는다)"
+	}
 	folder := "없음(앱이 관리하는 저장소에서 작업)"
 	if p.WorkspacePath != "" {
 		folder = p.WorkspacePath

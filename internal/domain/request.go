@@ -125,10 +125,12 @@ type Request struct {
 	GoalTitle string       `json:"goalTitle,omitempty"`
 	// Report is the desk's completion report, written once all the
 	// request's work is closed; ReportReadAt is when the person read it.
-	Report       string        `json:"report,omitempty"`
-	ReportReadAt string        `json:"reportReadAt,omitempty"`
-	Items        []RequestItem `json:"items"`
-	Children     []Request     `json:"children"`
+	Report       string `json:"report,omitempty"`
+	ReportReadAt string `json:"reportReadAt,omitempty"`
+	// Autopilot leaves the request to run to the end without a person.
+	Autopilot Autopilot     `json:"autopilot"`
+	Items     []RequestItem `json:"items"`
+	Children  []Request     `json:"children"`
 }
 
 // RequestItem is one route, piece of work or action a desk asked for.
@@ -214,4 +216,35 @@ type IntakeDecision struct {
 	Goal     *GoalPayload          `json:"goal,omitempty"`
 	Work     []WorkProposalPayload `json:"work,omitempty"`
 	Actions  []ActionPayload       `json:"actions,omitempty"`
+}
+
+// Autopilot is '끝까지 맡기기': the request's work runs, is checked by a
+// separate AI and is reworked without waiting for a person, within what
+// it was given. Risks that may never be waived still stop for a person.
+type Autopilot struct {
+	On         bool    `json:"on"`
+	MaxCostUSD float64 `json:"maxCostUsd"`
+	MaxTokens  int64   `json:"maxTokens"`
+	MaxRework  int     `json:"maxRework"`
+}
+
+// Limits a request left to run alone gets when none are named.
+const (
+	DefaultAutopilotCostUSD = 5.0
+	DefaultAutopilotTokens  = 20_000_000
+	DefaultAutopilotRework  = 2
+)
+
+// Normalized fills in the default limits.
+func (a Autopilot) Normalized() Autopilot {
+	if a.MaxCostUSD <= 0 {
+		a.MaxCostUSD = DefaultAutopilotCostUSD
+	}
+	if a.MaxTokens <= 0 {
+		a.MaxTokens = DefaultAutopilotTokens
+	}
+	if a.MaxRework <= 0 {
+		a.MaxRework = DefaultAutopilotRework
+	}
+	return a
 }

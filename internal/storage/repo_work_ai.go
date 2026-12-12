@@ -159,7 +159,8 @@ func emitJobUpdate(c *Change, projectID, id, status string) error {
 // NextAIJob returns the oldest pending job of a lane, or false.
 func (db *DB) NextAIJob(ctx context.Context, lane string) (AIJob, bool, error) {
 	j, err := scanAIJob(db.sql.QueryRowContext(ctx, `SELECT `+aiJobCols+` FROM work_ai_jobs j WHERE j.lane = ? AND j.status = 'pending'
-		ORDER BY j.created_at, j.rowid LIMIT 1`, lane))
+		AND COALESCE(j.connection_id, '') NOT IN (SELECT connection_id FROM provider_holds WHERE until > ?)
+		ORDER BY j.created_at, j.rowid LIMIT 1`, lane, holdNow()))
 	if errors.Is(err, sql.ErrNoRows) {
 		return j, false, nil
 	}
