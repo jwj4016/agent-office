@@ -26,29 +26,38 @@ const maxDocumentsInline = 32 << 10
 // document or a new version of one. The copy is read-only and its hash is
 // checked against the stored result before it is recorded.
 func (e *Engine) ShareArtifact(ctx context.Context, projectID, artifactID string, nv storage.NewDocumentVersion) (storage.DocumentVersion, error) {
-	if err := e.db.CheckScope(ctx, projectID, storage.Ref{Kind: storage.RefArtifact, ID: artifactID}); err != nil {
+	name, data, nv, err := e.artifactForSharing(ctx, projectID, artifactID, nv)
+	if err != nil {
 		return storage.DocumentVersion{}, err
+	}
+	return e.recordCopy(ctx, projectID, name, data, nv)
+}
+
+// artifactForSharing checks that a result may be shared and reads it.
+func (e *Engine) artifactForSharing(ctx context.Context, projectID, artifactID string, nv storage.NewDocumentVersion) (string, []byte, storage.NewDocumentVersion, error) {
+	if err := e.db.CheckScope(ctx, projectID, storage.Ref{Kind: storage.RefArtifact, ID: artifactID}); err != nil {
+		return "", nil, nv, err
 	}
 	var rel, hash, validity string
 	if err := e.db.Read().QueryRowContext(ctx, `SELECT path, hash, validity FROM artifacts WHERE id = ?`, artifactID).Scan(&rel, &hash, &validity); err != nil {
-		return storage.DocumentVersion{}, err
+		return "", nil, nv, err
 	}
 	if validity != "valid" {
-		return storage.DocumentVersion{}, fmt.Errorf("%w: 재작업으로 대체된 결과는 공유할 수 없습니다", storage.ErrInvalid)
+		return "", nil, nv, fmt.Errorf("%w: 재작업으로 대체된 결과는 공유할 수 없습니다", storage.ErrInvalid)
 	}
 	src, err := e.resolveInside(filepath.Join(e.cfg.DataDir, filepath.FromSlash(rel)))
 	if err != nil {
-		return storage.DocumentVersion{}, fmt.Errorf("결과 파일을 열 수 없습니다: %w", err)
+		return "", nil, nv, fmt.Errorf("결과 파일을 열 수 없습니다: %w", err)
 	}
 	data, err := os.ReadFile(src)
 	if err != nil {
-		return storage.DocumentVersion{}, err
+		return "", nil, nv, err
 	}
 	if sum := sha256.Sum256(data); hex.EncodeToString(sum[:]) != hash {
-		return storage.DocumentVersion{}, fmt.Errorf("%w: 결과 파일이 기록과 다릅니다. 공유하지 않았습니다", storage.ErrInvalid)
+		return "", nil, nv, fmt.Errorf("%w: 결과 파일이 기록과 다릅니다. 공유하지 않았습니다", storage.ErrInvalid)
 	}
 	nv.SourceKind, nv.SourceArtifactID = "artifact", artifactID
-	return e.recordCopy(ctx, projectID, filepath.Base(src), data, nv)
+	return filepath.Base(src), data, nv, nil
 }
 
 // ShareWorkspaceFile copies a file from the service's work folder into
@@ -101,29 +110,39 @@ func (e *Engine) ShareWorkspaceFile(ctx context.Context, projectID, relPath stri
 // the database refuses (e.g. the same content as the last version) is
 // removed again.
 func (e *Engine) recordCopy(ctx context.Context, projectID, name string, data []byte, nv storage.NewDocumentVersion) (storage.DocumentVersion, error) {
-	dir := filepath.Join(e.projectDir(projectID), "documents", storage.NewID("copy"))
-	if err := os.MkdirAll(dir, 0o700); err != nil {
+	discard, err := e.writeCopy(projectID, name, data, &nv)
+	if err != nil {
 		return storage.DocumentVersion{}, err
 	}
-	dst := filepath.Join(dir, name)
-	if err := os.WriteFile(dst, data, 0o400); err != nil {
-		return storage.DocumentVersion{}, err
-	}
-	discard := func() { os.Chmod(dst, 0o600); os.RemoveAll(dir) }
-	copied, err := os.ReadFile(dst)
-	if err != nil || !bytes.Equal(copied, data) {
-		discard()
-		return storage.DocumentVersion{}, errors.New("공유 사본을 확인하지 못했습니다. 다시 시도하세요")
-	}
-	sum := sha256.Sum256(data)
-	rel, _ := filepath.Rel(e.cfg.DataDir, dst)
-	nv.FileName, nv.Path, nv.Hash, nv.Size = name, filepath.ToSlash(rel), hex.EncodeToString(sum[:]), int64(len(data))
 	_, v, err := e.db.AddDocumentVersion(ctx, projectID, nv)
 	if err != nil {
 		discard()
 		return v, err
 	}
 	return v, nil
+}
+
+// writeCopy stores a read-only copy of data, fills in where it went and
+// returns how to remove it again.
+func (e *Engine) writeCopy(projectID, name string, data []byte, nv *storage.NewDocumentVersion) (func(), error) {
+	dir := filepath.Join(e.projectDir(projectID), "documents", storage.NewID("copy"))
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		return nil, err
+	}
+	dst := filepath.Join(dir, name)
+	if err := os.WriteFile(dst, data, 0o400); err != nil {
+		return nil, err
+	}
+	discard := func() { os.Chmod(dst, 0o600); os.RemoveAll(dir) }
+	copied, err := os.ReadFile(dst)
+	if err != nil || !bytes.Equal(copied, data) {
+		discard()
+		return nil, errors.New("공유 사본을 확인하지 못했습니다. 다시 시도하세요")
+	}
+	sum := sha256.Sum256(data)
+	rel, _ := filepath.Rel(e.cfg.DataDir, dst)
+	nv.FileName, nv.Path, nv.Hash, nv.Size = name, filepath.ToSlash(rel), hex.EncodeToString(sum[:]), int64(len(data))
+	return discard, nil
 }
 
 // DocumentContent is a shared version's text, for reading in the app.

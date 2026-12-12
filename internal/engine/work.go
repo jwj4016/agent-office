@@ -131,27 +131,50 @@ func (e *Engine) ShareRunResults(ctx context.Context, projectID, runID string, c
 	if err != nil {
 		return 0, err
 	}
-	n := 0
+	// Shared in one transaction, so departments see the run's results
+	// together and judge them once.
+	var nvs []storage.NewDocumentVersion
+	var discards []func()
 	for _, st := range d.Steps {
 		for _, a := range st.Artifacts {
 			if a.Validity != "valid" {
 				continue
 			}
 			nv := storage.NewDocumentVersion{Title: w.Title + " · " + a.OutputKey, Categories: w.Categories, OwnerDepartmentID: w.DepartmentID,
-				WorkItemID: w.ID, CauseSequence: causeSeq}
+				WorkItemID: w.ID, CauseSequence: causeSeq, Batch: runID}
 			for _, doc := range docs {
 				if doc.WorkItemID == w.ID && doc.Title == nv.Title {
 					nv.DocumentID = doc.ID
 				}
 			}
-			if _, err := e.ShareArtifact(ctx, projectID, a.ID, nv); err != nil {
-				if errors.Is(err, storage.ErrInvalid) {
-					continue // unchanged since the last version, or not shareable
-				}
-				return n, err
+			name, data, nv, err := e.artifactForSharing(ctx, projectID, a.ID, nv)
+			if errors.Is(err, storage.ErrInvalid) {
+				continue // not shareable
 			}
-			n++
+			if err != nil {
+				return 0, err
+			}
+			discard, err := e.writeCopy(projectID, name, data, &nv)
+			if err != nil {
+				return 0, err
+			}
+			nvs, discards = append(nvs, nv), append(discards, discard)
 		}
+	}
+	added, err := e.db.AddDocumentVersions(ctx, projectID, nvs)
+	if err != nil {
+		for _, discard := range discards {
+			discard()
+		}
+		return 0, err
+	}
+	n := 0
+	for i, id := range added {
+		if id == "" { // unchanged since the last version
+			discards[i]()
+			continue
+		}
+		n++
 	}
 	return n, nil
 }

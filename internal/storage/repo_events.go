@@ -32,6 +32,9 @@ type WorkEvent struct {
 	Automated          bool     `json:"automated"`
 	DocumentID         string   `json:"documentId,omitempty"`
 	DocumentVersionID  string   `json:"documentVersionId,omitempty"`
+	// Batch ties together the documents one run shared at once; a
+	// department judges them together.
+	Batch string `json:"batch,omitempty"`
 	// ScheduleSlot names the regular check slot that asked for this
 	// check; such a check is nobody's waiting request.
 	ScheduleSlot string `json:"scheduleSlot,omitempty"`
@@ -492,6 +495,35 @@ func (db *DB) WorkEvents(ctx context.Context, projectID, workItemID string) ([]W
 		}
 	}
 	return out, nil
+}
+
+// BatchMember is one document of a shared batch, as a department got it.
+type BatchMember struct {
+	DeliveryID string
+	VersionID  string
+	Title      string
+}
+
+// BatchDeliveries lists a department's judge deliveries of a batch, oldest
+// first. The first one speaks for the batch.
+func (db *DB) BatchDeliveries(ctx context.Context, projectID, departmentID, batch string) ([]BatchMember, error) {
+	rows, err := db.sql.QueryContext(ctx, `SELECT d.id, COALESCE(json_extract(e.payload, '$.documentVersionId'), ''), COALESCE(json_extract(e.payload, '$.title'), '')
+		FROM event_deliveries d JOIN execution_events e ON e.sequence = d.event_sequence
+		WHERE d.project_id = ? AND d.department_id = ? AND d.purpose = ? AND json_extract(e.payload, '$.batch') = ?
+		ORDER BY d.event_sequence`, projectID, departmentID, domain.PurposeJudge, batch)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []BatchMember
+	for rows.Next() {
+		var m BatchMember
+		if err := rows.Scan(&m.DeliveryID, &m.VersionID, &m.Title); err != nil {
+			return nil, err
+		}
+		out = append(out, m)
+	}
+	return out, rows.Err()
 }
 
 // PendingDeliveries returns the oldest pending deliveries of every

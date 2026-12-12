@@ -3927,6 +3927,7 @@ export namespace storage {
 	    automated: boolean;
 	    documentId?: string;
 	    documentVersionId?: string;
+	    batch?: string;
 	    scheduleSlot?: string;
 	
 	    static createFrom(source: any = {}) {
@@ -3949,6 +3950,7 @@ export namespace storage {
 	        this.automated = source["automated"];
 	        this.documentId = source["documentId"];
 	        this.documentVersionId = source["documentVersionId"];
+	        this.batch = source["batch"];
 	        this.scheduleSlot = source["scheduleSlot"];
 	    }
 	}

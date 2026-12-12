@@ -458,6 +458,10 @@ func (db *DB) AcceptProposal(ctx context.Context, projectID, proposalID string, 
 			return err
 		}
 		workID = created
+		w.ID = created
+		if err := linkEventDocumentsTx(ctx, tx, projectID, w, ev, p.EventKind); err != nil {
+			return err
+		}
 		res, err := tx.ExecContext(ctx, `UPDATE work_proposals SET status = 'accepted', work_item_id = ?, decided_at = ? WHERE id = ? AND status = 'proposed'`,
 			workID, Now(), proposalID)
 		if err != nil {
@@ -472,6 +476,49 @@ func (db *DB) AcceptProposal(ctx context.Context, projectID, proposalID string, 
 		return domain.WorkItem{}, err
 	}
 	return db.WorkItem(ctx, projectID, workID)
+}
+
+// linkEventDocumentsTx makes what a proposal's event was about an input of
+// the new work, so its run is handed the material instead of having to
+// look for it. A document the department may not see stays unlinked.
+func linkEventDocumentsTx(ctx context.Context, tx *sql.Tx, projectID string, w domain.WorkItem, ev WorkEvent, kind string) error {
+	versions, err := eventDocumentVersionsTx(ctx, tx, projectID, ev, kind)
+	if err != nil {
+		return err
+	}
+	for _, v := range versions {
+		if err := linkDocumentTx(ctx, tx, projectID, w, v); err != nil && !errors.Is(err, ErrInvalid) {
+			return err
+		}
+	}
+	return nil
+}
+
+// eventDocumentVersionsTx lists the shared versions an event is about: its
+// own document, or the current documents of a work item that completed.
+func eventDocumentVersionsTx(ctx context.Context, tx *sql.Tx, projectID string, ev WorkEvent, kind string) ([]string, error) {
+	if ev.DocumentVersionID != "" {
+		return []string{ev.DocumentVersionID}, nil
+	}
+	if kind != domain.EventWorkCompleted || ev.WorkItemID == "" {
+		return nil, nil
+	}
+	rows, err := tx.QueryContext(ctx, `SELECT v.id FROM shared_document_versions v JOIN shared_documents d ON d.id = v.document_id
+		WHERE d.project_id = ? AND d.work_item_id = ? AND d.status = 'active' AND v.number =
+			(SELECT MAX(x.number) FROM shared_document_versions x WHERE x.document_id = d.id) ORDER BY v.created_at`, projectID, ev.WorkItemID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []string
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		out = append(out, id)
+	}
+	return out, rows.Err()
 }
 
 // RejectProposal records that a person declined a proposal.

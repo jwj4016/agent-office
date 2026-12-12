@@ -72,6 +72,8 @@ function inside(root: string, p: string): boolean {
     return rel === '' || (!rel.startsWith('..') && !isAbsolute(rel));
 }
 
+const isolatedTools = ['ListAgents', 'SendMessage'];
+
 const fileWriteTools = new Set(['Write', 'Edit', 'MultiEdit', 'NotebookEdit']);
 const fileReadTools = new Set(['Read', 'Glob', 'Grep']);
 
@@ -265,6 +267,9 @@ export function runBridge({input, output, query, log = () => {}}: BridgeIO): Pro
             model: cmd.model,
             canUseTool,
             allowedTools: cmd.allowedTools,
+            // A step works alone: other sessions on this computer, the
+            // person's own included, are not its to see or message.
+            disallowedTools: isolatedTools,
             includePartialMessages: true,
             maxTurns: cmd.maxTurns,
             maxBudgetUsd: cmd.maxBudgetUsd,

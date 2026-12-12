@@ -26,6 +26,8 @@ type planInput struct {
 	DepartmentName string   `json:"departmentName"`
 	Responsibility string   `json:"responsibility"`
 	AssignmentID   string   `json:"assignmentId"`
+	// Documents names what is linked to the work and reaches the run.
+	Documents []string `json:"documents,omitempty"`
 }
 
 func (in planInput) hash() string {
@@ -49,6 +51,15 @@ func planInputFor(ctx context.Context, db *storage.DB, projectID, workItemID, pl
 			return planInput{}, err
 		}
 		in.DepartmentName, in.Responsibility = d.Name, d.Responsibility
+	}
+	links, err := db.WorkDocuments(ctx, projectID, workItemID)
+	if err != nil {
+		return planInput{}, err
+	}
+	for _, l := range links {
+		if l.Version.WithdrawnAt == "" {
+			in.Documents = append(in.Documents, fmt.Sprintf("%s %d판 (%s)", l.Document.Title, l.Version.Number, l.Version.FileName))
+		}
 	}
 	return in, nil
 }
@@ -186,12 +197,19 @@ func (k PlanKind) Prepare(ctx context.Context, job storage.AIJob) (design.JSONCa
 		return design.JSONCall{}, err
 	}
 	var b strings.Builder
-	fmt.Fprintf(&b, "# 작업 계획 제안\n아래 업무를 직접 수행하기 전에, 수행할 작은 작업 계획을 제안한다. 계획은 사람이 확인한 뒤 실행된다.\n\n")
+	fmt.Fprintf(&b, "# 작업 계획 제안\n아래 업무를 수행할 작은 작업 계획을 제안한다. 지금은 계획만 세우고 업무를 직접 수행하지 않는다.\n\n")
 	fmt.Fprintf(&b, "## 업무\n%s\n\n%s\n\n## 완료 조건\n%s\n\n", in.Title, in.Description, orNone(in.DoneCriteria))
 	if in.DepartmentName != "" {
 		fmt.Fprintf(&b, "## 담당 부서: %s\n%s\n\n", in.DepartmentName, orNone(in.Responsibility))
 	}
-	b.WriteString("## 이 서비스의 담당자 (assignmentId는 여기 있는 id만 쓴다)\n")
+	b.WriteString("## 이 업무에 연결된 자료\n")
+	for _, d := range in.Documents {
+		fmt.Fprintf(&b, "- %s\n", d)
+	}
+	if len(in.Documents) == 0 {
+		b.WriteString("없음\n")
+	}
+	b.WriteString("\n## 이 서비스의 담당자 (assignmentId는 여기 있는 id만 쓴다)\n")
 	for _, a := range team {
 		kind := "AI"
 		if a.ActorKind == domain.ActorHuman {
@@ -202,9 +220,10 @@ func (k PlanKind) Prepare(ctx context.Context, job storage.AIJob) (design.JSONCa
 	fmt.Fprintf(&b, `
 ## 출력
 결과는 JSON 객체 하나로 낸다.
-{"assignmentId": 수행할 담당자 id(보통 %s), "instructions": 수행자가 따를 작업 지침, "materials": 읽어 볼 자료(없으면 빈 문자열),
+{"assignmentId": 수행할 담당자 id(보통 %s), "instructions": 수행자가 따를 작업 지침, "materials": 연결된 자료 밖에서 꼭 읽어야 할 것(없으면 빈 문자열),
  "outputs": [{"key": 영문 소문자·숫자·밑줄 이름, "type": %s 중 하나}], "notes": 계획의 근거와 가정을 짧게}
-- 업무 설명과 완료 조건은 실행할 때 자동으로 함께 전달되므로 instructions에 그대로 옮기지 않는다.
+- 업무 설명과 완료 조건, 연결된 자료는 실행할 때 자동으로 함께 전달되므로 instructions에 그대로 옮기지 않는다. 위 목록에 없는 자료의 경로를 지어내지 않는다.
+- 실행 중인 담당자는 다른 담당자에게 연락할 수 없다. instructions에 연락·합의·전달을 넣지 않는다. 다른 담당자에게 전할 내용은 결과물에 적으면 앱이 공유한다.
 - 산출물은 완료 조건을 확인할 수 있는 최소한으로 정한다.
 `, job.AssignmentID, typeList())
 	return design.JSONCall{What: "작업 계획 AI", Instructions: domain.ComposeInstructions(layers), Prompt: b.String(),

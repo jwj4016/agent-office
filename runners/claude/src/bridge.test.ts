@@ -327,3 +327,15 @@ test('a reply-only call has no tools and no working-session prompt', async () =>
     assert.equal(seen!.maxTurns, 1);
     assert.equal(seen!.systemPrompt, '짧게 답한다');
 });
+
+test('a step cannot see or message other sessions', async () => {
+    let seen: Options | undefined;
+    const h = harness(async function* ({options}) {
+        seen = options;
+        yield sys;
+        yield result('ok');
+    });
+    h.send({type: 'start', prompt: 'ping'});
+    await h.done;
+    assert.deepEqual(seen!.disallowedTools, ['ListAgents', 'SendMessage']);
+});

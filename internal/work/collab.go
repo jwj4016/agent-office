@@ -177,7 +177,7 @@ func (k CollabKind) Prepare(ctx context.Context, job storage.AIJob) (design.JSON
 		return design.JSONCall{}, err
 	}
 	var b strings.Builder
-	fmt.Fprintf(&b, "# 협업 요청 결정: %s\n너는 %s를 대표해, %s가 보낸 협업 요청을 수락할지, 거절할지, 먼저 질문할지 정한다.\n", in.DepartmentName, in.DepartmentName, in.FromDepartment)
+	fmt.Fprintf(&b, "# 협업 요청 결정: %s\n너는 %s의 대표로서, %s가 보낸 협업 요청을 수락할지, 거절할지, 먼저 질문할지 정한다.\n", in.DepartmentName, in.DepartmentName, in.FromDepartment)
 	b.WriteString("이 부서의 책임에 맞고 해낼 수 있는 일이면 수락한다. 책임 밖이거나 할 수 없으면 이유와 함께 거절한다. 결정에 꼭 필요한 정보가 없을 때만 질문한다.\n\n")
 	fmt.Fprintf(&b, "## 부서의 책임\n%s\n\n## 요청 내용\n%s\n\n## 요청한 업무: %s\n%s\n\n", orNone(in.Responsibility), in.Question, in.FromWorkTitle, in.FromWorkDetail)
 	budget := maxJudgeMaterial

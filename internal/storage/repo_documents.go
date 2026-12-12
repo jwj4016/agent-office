@@ -73,6 +73,8 @@ type NewDocumentVersion struct {
 	// CauseSequence is set when automatic processing shares: the event
 	// the work came from, whose chain the share continues.
 	CauseSequence int64 `json:"-"`
+	// Batch ties this version to the others shared with it.
+	Batch string `json:"-"`
 }
 
 const documentCols = `id, project_id, title, categories, COALESCE(owner_department_id, ''), COALESCE(work_item_id, ''), scope,
@@ -227,77 +229,110 @@ func (db *DB) Documents(ctx context.Context, projectID string, f DocumentFilter)
 // same transaction. A copy identical to the previous version is refused.
 // Work items that used an earlier version get an impact check.
 func (db *DB) AddDocumentVersion(ctx context.Context, projectID string, nv NewDocumentVersion) (SharedDocument, DocumentVersion, error) {
-	var docID, versionID string
+	var versionID string
 	_, err := db.Change(ctx, func(c *Change) error {
-		tx := c.Tx
-		if err := writableProjectTx(ctx, tx, projectID); err != nil {
+		if err := writableProjectTx(ctx, c.Tx, projectID); err != nil {
 			return err
 		}
-		var doc SharedDocument
 		var err error
-		if nv.DocumentID == "" {
-			if doc, err = newDocumentTx(ctx, tx, projectID, nv); err != nil {
-				return err
-			}
-		} else if doc, err = documentTx(ctx, tx, projectID, nv.DocumentID); err != nil {
-			return err
-		}
-		if doc.Status != "active" {
-			return invalid("철회된 자료에는 새 버전을 올릴 수 없습니다")
-		}
-		number := 1
-		if n := len(doc.Versions); n > 0 {
-			number = doc.Versions[n-1].Number + 1
-			if prev, ok := doc.Latest(); ok && prev.Hash == nv.Hash {
-				return invalid("직전 버전(%d판)과 내용이 같아 새 버전을 만들지 않았습니다", prev.Number)
-			}
-		}
-		docID, versionID = doc.ID, NewID("docv")
-		now := Now()
-		if _, err := tx.ExecContext(ctx, `INSERT INTO shared_document_versions (id, document_id, project_id, number, source_kind, source_artifact_id,
-			source_path, file_name, path, hash, size, created_at) VALUES (?, ?, ?, ?, ?, NULLIF(?, ''), ?, ?, ?, ?, ?, ?)`,
-			versionID, doc.ID, projectID, number, nv.SourceKind, nv.SourceArtifactID, nv.SourcePath, nv.FileName, nv.Path, nv.Hash, nv.Size, now); err != nil {
-			return err
-		}
-		if _, err := tx.ExecContext(ctx, `UPDATE shared_documents SET updated_at = ? WHERE id = ?`, now, doc.ID); err != nil {
-			return err
-		}
-		kind := domain.EventDocumentShared
-		if number > 1 {
-			kind = domain.EventDocumentRevised
-		}
-		ev := documentEvent(doc, number, versionID, "")
-		if nv.CauseSequence > 0 {
-			if err := continueChainTx(ctx, tx, &ev, nv.CauseSequence); err != nil {
-				return err
-			}
-		}
-		rec, err := emitWorkEventTx(ctx, c, projectID, kind, ev)
-		if err != nil {
-			return err
-		}
-		if _, err := tx.ExecContext(ctx, `UPDATE shared_document_versions SET event_sequence = ? WHERE id = ?`, rec.Sequence, versionID); err != nil {
-			return err
-		}
-		if number == 1 {
-			return nil
-		}
-		var earlier []string
-		for _, v := range doc.Versions {
-			earlier = append(earlier, v.ID)
-		}
-		return openImpactChecksTx(ctx, tx, projectID, doc, earlier, "revised", versionID,
-			fmt.Sprintf("‘%s’ %d판이 공유되었습니다. 이 업무가 쓴 이전 판과 비교해 영향을 확인하세요", doc.Title, number))
+		versionID, err = addDocumentVersionTx(ctx, c, projectID, nv)
+		return err
 	})
 	if err != nil {
 		return SharedDocument{}, DocumentVersion{}, err
 	}
-	doc, err := db.Document(ctx, projectID, docID)
-	if err != nil {
-		return doc, DocumentVersion{}, err
-	}
 	v, err := versionTx(ctx, db.sql, projectID, versionID)
+	if err != nil {
+		return SharedDocument{}, v, err
+	}
+	doc, err := db.Document(ctx, projectID, v.DocumentID)
 	return doc, v, err
+}
+
+// AddDocumentVersions shares several versions in one transaction, so their
+// events and deliveries appear together. A version that cannot be added
+// (unchanged since the last, for one) is left out; its place in the result
+// is "".
+func (db *DB) AddDocumentVersions(ctx context.Context, projectID string, nvs []NewDocumentVersion) ([]string, error) {
+	out := make([]string, len(nvs))
+	_, err := db.Change(ctx, func(c *Change) error {
+		if err := writableProjectTx(ctx, c.Tx, projectID); err != nil {
+			return err
+		}
+		for i, nv := range nvs {
+			id, err := addDocumentVersionTx(ctx, c, projectID, nv)
+			if errors.Is(err, ErrInvalid) {
+				continue
+			}
+			if err != nil {
+				return err
+			}
+			out[i] = id
+		}
+		return nil
+	})
+	return out, err
+}
+
+// addDocumentVersionTx adds one version and emits its event.
+func addDocumentVersionTx(ctx context.Context, c *Change, projectID string, nv NewDocumentVersion) (string, error) {
+	tx := c.Tx
+	var doc SharedDocument
+	var err error
+	if nv.DocumentID == "" {
+		if doc, err = newDocumentTx(ctx, tx, projectID, nv); err != nil {
+			return "", err
+		}
+	} else if doc, err = documentTx(ctx, tx, projectID, nv.DocumentID); err != nil {
+		return "", err
+	}
+	if doc.Status != "active" {
+		return "", invalid("철회된 자료에는 새 버전을 올릴 수 없습니다")
+	}
+	number := 1
+	if n := len(doc.Versions); n > 0 {
+		number = doc.Versions[n-1].Number + 1
+		if prev, ok := doc.Latest(); ok && prev.Hash == nv.Hash {
+			return "", invalid("직전 버전(%d판)과 내용이 같아 새 버전을 만들지 않았습니다", prev.Number)
+		}
+	}
+	versionID := NewID("docv")
+	now := Now()
+	if _, err := tx.ExecContext(ctx, `INSERT INTO shared_document_versions (id, document_id, project_id, number, source_kind, source_artifact_id,
+		source_path, file_name, path, hash, size, created_at) VALUES (?, ?, ?, ?, ?, NULLIF(?, ''), ?, ?, ?, ?, ?, ?)`,
+		versionID, doc.ID, projectID, number, nv.SourceKind, nv.SourceArtifactID, nv.SourcePath, nv.FileName, nv.Path, nv.Hash, nv.Size, now); err != nil {
+		return "", err
+	}
+	if _, err := tx.ExecContext(ctx, `UPDATE shared_documents SET updated_at = ? WHERE id = ?`, now, doc.ID); err != nil {
+		return "", err
+	}
+	kind := domain.EventDocumentShared
+	if number > 1 {
+		kind = domain.EventDocumentRevised
+	}
+	ev := documentEvent(doc, number, versionID, "")
+	ev.Batch = nv.Batch
+	if nv.CauseSequence > 0 {
+		if err := continueChainTx(ctx, tx, &ev, nv.CauseSequence); err != nil {
+			return "", err
+		}
+	}
+	rec, err := emitWorkEventTx(ctx, c, projectID, kind, ev)
+	if err != nil {
+		return "", err
+	}
+	if _, err := tx.ExecContext(ctx, `UPDATE shared_document_versions SET event_sequence = ? WHERE id = ?`, rec.Sequence, versionID); err != nil {
+		return "", err
+	}
+	if number == 1 {
+		return versionID, nil
+	}
+	var earlier []string
+	for _, v := range doc.Versions {
+		earlier = append(earlier, v.ID)
+	}
+	return versionID, openImpactChecksTx(ctx, tx, projectID, doc, earlier, "revised", versionID,
+		fmt.Sprintf("‘%s’ %d판이 공유되었습니다. 이 업무가 쓴 이전 판과 비교해 영향을 확인하세요", doc.Title, number))
 }
 
 func newDocumentTx(ctx context.Context, tx *sql.Tx, projectID string, nv NewDocumentVersion) (SharedDocument, error) {
