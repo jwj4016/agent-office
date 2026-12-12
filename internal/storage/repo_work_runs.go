@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"slices"
 	"strings"
 
@@ -23,9 +24,9 @@ func (db *DB) WorkPlan(ctx context.Context, projectID, workItemID string) (domai
 
 func workPlanTx(ctx context.Context, q queryer, workItemID string) (domain.WorkPlan, bool, error) {
 	p := domain.WorkPlan{WorkItemID: workItemID}
-	var outputs string
-	err := q.QueryRowContext(ctx, `SELECT project_id, COALESCE(assignment_id, ''), instructions, materials, outputs, COALESCE(workflow_version_id, ''), updated_at
-		FROM work_plans WHERE work_item_id = ?`, workItemID).Scan(&p.ProjectID, &p.AssignmentID, &p.Instructions, &p.Materials, &outputs,
+	var outputs, steps string
+	err := q.QueryRowContext(ctx, `SELECT project_id, COALESCE(assignment_id, ''), instructions, materials, outputs, steps, COALESCE(workflow_version_id, ''), updated_at
+		FROM work_plans WHERE work_item_id = ?`, workItemID).Scan(&p.ProjectID, &p.AssignmentID, &p.Instructions, &p.Materials, &outputs, &steps,
 		&p.WorkflowVersionID, &p.UpdatedAt)
 	if errors.Is(err, sql.ErrNoRows) {
 		return p, false, nil
@@ -37,6 +38,10 @@ func workPlanTx(ctx context.Context, q queryer, workItemID string) (domain.WorkP
 	if p.Outputs == nil {
 		p.Outputs = []domain.Output{}
 	}
+	json.Unmarshal([]byte(steps), &p.Steps)
+	if p.Steps == nil {
+		p.Steps = []domain.WorkPlanStep{}
+	}
 	return p, true, nil
 }
 
@@ -44,6 +49,9 @@ func workPlanTx(ctx context.Context, q queryer, workItemID string) (domain.WorkP
 // assignment of the same service; outputs default to one Markdown result.
 // Output keys and types are checked again when a run's version is made.
 func (db *DB) SaveWorkPlan(ctx context.Context, p domain.WorkPlan) (domain.WorkPlan, error) {
+	if err := normalizePlanSteps(&p); err != nil {
+		return p, err
+	}
 	if len(p.Outputs) == 0 {
 		p.Outputs = domain.DefaultWorkOutputs()
 	}
@@ -60,6 +68,7 @@ func (db *DB) SaveWorkPlan(ctx context.Context, p domain.WorkPlan) (domain.WorkP
 		p.Outputs[i] = o
 	}
 	outputs, _ := json.Marshal(p.Outputs)
+	steps, _ := json.Marshal(p.Steps)
 	err := db.Write(ctx, func(tx *sql.Tx) error {
 		if err := writableProjectTx(ctx, tx, p.ProjectID); err != nil {
 			return err
@@ -77,11 +86,11 @@ func (db *DB) SaveWorkPlan(ctx context.Context, p domain.WorkPlan) (domain.WorkP
 				return err
 			}
 		}
-		_, err := tx.ExecContext(ctx, `INSERT INTO work_plans (work_item_id, project_id, assignment_id, instructions, materials, outputs, workflow_version_id, updated_at)
-			VALUES (?, ?, NULLIF(?, ''), ?, ?, ?, NULLIF(?, ''), ?)
+		_, err := tx.ExecContext(ctx, `INSERT INTO work_plans (work_item_id, project_id, assignment_id, instructions, materials, outputs, steps, workflow_version_id, updated_at)
+			VALUES (?, ?, NULLIF(?, ''), ?, ?, ?, ?, NULLIF(?, ''), ?)
 			ON CONFLICT(work_item_id) DO UPDATE SET assignment_id = excluded.assignment_id, instructions = excluded.instructions,
-				materials = excluded.materials, outputs = excluded.outputs, workflow_version_id = excluded.workflow_version_id, updated_at = excluded.updated_at`,
-			p.WorkItemID, p.ProjectID, p.AssignmentID, strings.TrimSpace(p.Instructions), strings.TrimSpace(p.Materials), string(outputs),
+				materials = excluded.materials, outputs = excluded.outputs, steps = excluded.steps, workflow_version_id = excluded.workflow_version_id, updated_at = excluded.updated_at`,
+			p.WorkItemID, p.ProjectID, p.AssignmentID, strings.TrimSpace(p.Instructions), strings.TrimSpace(p.Materials), string(outputs), string(steps),
 			p.WorkflowVersionID, Now())
 		return err
 	})
@@ -90,6 +99,84 @@ func (db *DB) SaveWorkPlan(ctx context.Context, p domain.WorkPlan) (domain.WorkP
 	}
 	saved, _, err := db.WorkPlan(ctx, p.ProjectID, p.WorkItemID)
 	return saved, err
+}
+
+// normalizePlanSteps checks a split plan and makes Outputs list what its
+// steps produce. Code changes stay in one session: later steps would not
+// see an earlier step's working folder.
+func normalizePlanSteps(p *domain.WorkPlan) error {
+	if len(p.Steps) == 0 {
+		p.Steps = []domain.WorkPlanStep{}
+		return nil
+	}
+	if len(p.Steps) < 2 {
+		return invalid("단계를 나눈 계획에는 단계가 둘 이상 필요합니다")
+	}
+	if len(p.Steps) > domain.MaxPlanSteps {
+		return invalid("단계는 %d개까지 나눌 수 있습니다", domain.MaxPlanSteps)
+	}
+	var all []domain.Output
+	seen := map[string]int{}
+	for i := range p.Steps {
+		st := &p.Steps[i]
+		st.Title, st.Instructions = strings.TrimSpace(st.Title), strings.TrimSpace(st.Instructions)
+		if st.Title == "" || st.Instructions == "" {
+			return invalid("%d단계의 이름과 지침이 필요합니다", i+1)
+		}
+		if len(st.Outputs) == 0 {
+			return invalid("%d단계의 결과물이 필요합니다", i+1)
+		}
+		for _, use := range st.Uses {
+			if at, ok := seen[use]; !ok || at >= i {
+				return invalid("%d단계가 앞 단계에 없는 결과물 %q를 씁니다", i+1, use)
+			}
+		}
+		for j := range st.Outputs {
+			st.Outputs[j].Key = strings.TrimSpace(st.Outputs[j].Key)
+			o := st.Outputs[j]
+			if o.Type == domain.OutCodeChange {
+				return invalid("코드 변경은 같은 작업 공간이 필요해 단계를 나눌 수 없습니다")
+			}
+			if _, dup := seen[o.Key]; dup || o.Key == "" {
+				return invalid("%d단계의 결과물 이름 %q를 쓸 수 없습니다", i+1, o.Key)
+			}
+			seen[o.Key] = i
+			all = append(all, o)
+		}
+	}
+	p.Outputs = all
+	return nil
+}
+
+// planStepNodes makes one workflow step per plan step, each starting after
+// the one before it and handed only the results it uses. common is what
+// every step must know about the work.
+func planStepNodes(title, assignment string, common []string, steps []domain.WorkPlanStep) []domain.Node {
+	owner := map[string]int{}
+	nodes := make([]domain.Node, 0, len(steps))
+	for i, st := range steps {
+		n := domain.Node{ID: domain.PlanStepID(i), Title: title + " · " + st.Title, Kind: domain.KindTask, AssignmentID: assignment,
+			DependsOn: []string{}, Outputs: st.Outputs}
+		if i > 0 {
+			n.DependsOn = []string{domain.PlanStepID(i - 1)}
+			keys := st.Uses
+			if len(keys) == 0 {
+				for _, o := range steps[i-1].Outputs {
+					keys = append(keys, o.Key)
+				}
+			}
+			for _, k := range keys {
+				n.Inputs = append(n.Inputs, domain.Input{Name: k, FromStep: domain.PlanStepID(owner[k]), OutputKey: k})
+			}
+		}
+		for _, o := range st.Outputs {
+			owner[o.Key] = i
+		}
+		n.Instructions = strings.Join(append(slices.Clone(common), fmt.Sprintf("## 이번 단계 (%d/%d): %s\n%s\n\n이번 단계의 결과물만 만든다. 다른 단계의 일은 그 단계에서 따로 한다.",
+			i+1, len(steps), st.Title, st.Instructions)), "\n\n")
+		nodes = append(nodes, n)
+	}
+	return nodes
 }
 
 // ComposeWorkSpec turns a work item and its plan into the one-step
@@ -136,6 +223,10 @@ func (db *DB) ComposeWorkSpec(ctx context.Context, projectID, workItemID, extra 
 	}
 	parts = append(parts, section("작업 지침", plan.Instructions), section("참고 자료", plan.Materials), strings.TrimSpace(extra))
 	parts = slices.DeleteFunc(parts, func(s string) bool { return s == "" })
+	if len(plan.Steps) > 1 {
+		return domain.WorkflowSpec{SchemaVersion: domain.WorkflowSchemaVersion, Title: "업무: " + w.Title,
+			Nodes: planStepNodes(w.Title, plan.AssignmentID, parts, plan.Steps)}, nil
+	}
 	outputs := plan.Outputs
 	if len(outputs) == 0 {
 		outputs = domain.DefaultWorkOutputs()

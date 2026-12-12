@@ -6,7 +6,7 @@ import {fakeApi} from '../test/fakeApi';
 vi.mock('../api', () => ({api: fakeApi, errorText: (e: unknown) => String(e)}));
 
 import {LiveProvider} from '../live';
-import type {AIJob, Assignment, PlanJobView, Project, RunDetail, StoredEvent, WorkItem, WorkPlanView} from '../types';
+import type {AIJob, Assignment, PlanJobView, Project, RunDetail, StoredEvent, WorkItem, WorkPlanStep, WorkPlanView} from '../types';
 import {ToastProvider} from '../ui';
 import {AutoStartBanner} from './Automation';
 import {nextKind, WorkTabs} from './WorkRuns';
@@ -261,5 +261,31 @@ describe('automatic mode on a work item', () => {
         expect(nextKind(item, saved, [])).toBe('ready');
         expect(nextKind(item, view(), [])).toBe('no_plan');
         expect(nextKind({...item, status: 'in_progress'}, view(), [])).toBe('manual');
+    });
+});
+
+describe('a plan split into sessions', () => {
+    const steps: WorkPlanStep[] = [
+        {title: '조사', instructions: '현황을 조사한다', outputs: [{key: 'survey', type: 'markdown'}], uses: null},
+        {title: '보고', instructions: '보고서를 쓴다', outputs: [{key: 'report', type: 'report'}], uses: ['survey']},
+    ];
+    const split = () => view({saved: true, plan: {...view().plan, instructions: '공통 지침', outputs: steps.flatMap((s) => s.outputs), steps}});
+
+    it('shows each session and can fold them into one', async () => {
+        fakeApi.workPlan.mockResolvedValue(split());
+        fakeApi.saveWorkPlan.mockResolvedValue(split().plan);
+        renderIt();
+        await tab('계획');
+        const list = await screen.findByRole('list', {name: '계획 단계'});
+        expect(within(list).getByText('조사')).toBeInTheDocument();
+        expect(within(list).getByText(/결과물 report/)).toBeInTheDocument();
+        fireEvent.click(screen.getByRole('button', {name: '계획 편집'}));
+        const form = await screen.findByRole('form', {name: '작업 계획'});
+        expect(within(form).queryByLabelText('결과물 1 이름')).toBeNull();
+        fireEvent.click(within(form).getByRole('button', {name: '한 세션으로 합치기'}));
+        fireEvent.click(within(form).getByRole('button', {name: '계획 저장'}));
+        await waitFor(() => expect(fakeApi.saveWorkPlan).toHaveBeenCalledWith(expect.objectContaining({
+            steps: [], instructions: '공통 지침\n\n조사\n현황을 조사한다\n\n보고\n보고서를 쓴다',
+        })));
     });
 });

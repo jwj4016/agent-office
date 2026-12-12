@@ -1582,6 +1582,42 @@ export namespace domain {
 	        this.createdAt = source["createdAt"];
 	    }
 	}
+	export class WorkPlanStep {
+	    title: string;
+	    instructions: string;
+	    outputs: Output[];
+	    uses: string[];
+	
+	    static createFrom(source: any = {}) {
+	        return new WorkPlanStep(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.title = source["title"];
+	        this.instructions = source["instructions"];
+	        this.outputs = this.convertValues(source["outputs"], Output);
+	        this.uses = source["uses"];
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
 	export class WorkPlan {
 	    workItemId: string;
 	    projectId: string;
@@ -1589,6 +1625,7 @@ export namespace domain {
 	    instructions: string;
 	    materials: string;
 	    outputs: Output[];
+	    steps: WorkPlanStep[];
 	    workflowVersionId: string;
 	    updatedAt: string;
 	
@@ -1604,6 +1641,7 @@ export namespace domain {
 	        this.instructions = source["instructions"];
 	        this.materials = source["materials"];
 	        this.outputs = this.convertValues(source["outputs"], Output);
+	        this.steps = this.convertValues(source["steps"], WorkPlanStep);
 	        this.workflowVersionId = source["workflowVersionId"];
 	        this.updatedAt = source["updatedAt"];
 	    }
@@ -1626,6 +1664,7 @@ export namespace domain {
 		    return a;
 		}
 	}
+	
 	export class WorkProposalPayload {
 	    title: string;
 	    description: string;
@@ -5046,6 +5085,7 @@ export namespace work {
 	    materials: string;
 	    outputs: domain.Output[];
 	    notes: string;
+	    steps?: domain.WorkPlanStep[];
 	
 	    static createFrom(source: any = {}) {
 	        return new ProposedPlan(source);
@@ -5058,6 +5098,7 @@ export namespace work {
 	        this.materials = source["materials"];
 	        this.outputs = this.convertValues(source["outputs"], domain.Output);
 	        this.notes = source["notes"];
+	        this.steps = this.convertValues(source["steps"], domain.WorkPlanStep);
 	    }
 	
 		convertValues(a: any, classs: any, asMap: boolean = false): any {

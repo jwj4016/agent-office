@@ -212,8 +212,12 @@ func (db *DB) WorkStartHash(ctx context.Context, projectID, workItemID string) (
 		links = append(links, v)
 	}
 	rows.Close()
-	b, _ := json.Marshal([]any{w.Title, w.Description, w.DoneCriteria, plan.AssignmentID, plan.Instructions, plan.Materials, plan.Outputs,
-		plan.WorkflowVersionID, links})
+	state := []any{w.Title, w.Description, w.DoneCriteria, plan.AssignmentID, plan.Instructions, plan.Materials, plan.Outputs,
+		plan.WorkflowVersionID, links}
+	if len(plan.Steps) > 0 {
+		state = append(state, plan.Steps)
+	}
+	b, _ := json.Marshal(state)
 	sum := sha256.Sum256(b)
 	return hex.EncodeToString(sum[:]), nil
 }

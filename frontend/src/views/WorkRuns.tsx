@@ -4,8 +4,7 @@ import {api} from '../api';
 import {t} from '../i18n';
 import {useLoad} from '../live';
 import type {
-    Assignment, Department, OutputType, PlanJobView, Project, RunDetail, StartApproval, WorkflowChoice, WorkflowOutput, WorkItem, WorkPlan, WorkPlanView, WorkStatus,
-} from '../types';
+    Assignment, Department, OutputType, PlanJobView, Project, RunDetail, StartApproval, WorkflowChoice, WorkflowOutput, WorkItem, WorkPlan, WorkPlanView, WorkStatus, WorkPlanStep} from '../types';
 import {Banner, Button, ErrorBox, Field, IssueList, Loading, RunBadge, StatusBadge, Tabs, useAction, useToast} from '../ui';
 import {ArtifactViewer} from './ArtifactViewer';
 import {AutoStartBanner} from './Automation';
@@ -189,6 +188,7 @@ function WorkPlanTab({project, item, view, busy, assignments, onChanged, childre
                             <dt>결과물</dt><dd>{plan.outputs.map((o) => t.outputType[o.type]).join(', ') || '—'}</dd>
                         </>}
                     </dl>
+                    {!linked ? <PlanSteps steps={plan.steps}/> : null}
                     {!linked && plan.instructions ? <div className="stack tight"><h3 className="detail-label">작업 지침</h3><Expandable text={plan.instructions}/></div> : null}
                     {!linked && plan.materials ? <div className="stack tight"><h3 className="detail-label">참고 자료</h3><Expandable text={plan.materials}/></div> : null}
                     {view.problem ? <Banner tone="warn">{view.problem}</Banner> : null}
@@ -251,6 +251,23 @@ function StartGate({project, item, approval, onChanged}: {
     );
 }
 
+// PlanSteps shows how a plan is split into sessions.
+function PlanSteps({steps}: {steps?: WorkPlanStep[]}) {
+    if (!steps?.length) return null;
+    return (
+        <div className="stack tight">
+            <h3 className="detail-label">단계 ({steps.length}개, 단계마다 새 세션)</h3>
+            <ol className="stack tight" aria-label="계획 단계">
+                {steps.map((s, i) => (
+                    <li key={i}><strong className="small">{s.title}</strong>
+                        <span className="muted small"> · 결과물 {s.outputs.map((o) => o.key).join(', ')}</span>
+                        <Expandable text={s.instructions}/></li>
+                ))}
+            </ol>
+        </div>
+    );
+}
+
 function PlanForm({project, itemId, initial, assignments, choices, disabled, onSaved}: {
     project: Project; itemId: string; initial: WorkPlan; assignments: Assignment[]; choices: WorkflowChoice[]; disabled: boolean; onSaved: () => void;
 }) {
@@ -268,6 +285,11 @@ function PlanForm({project, itemId, initial, assignments, choices, disabled, onS
         onSaved();
     });
     const linked = !!plan.workflowVersionId;
+    const steps = plan.steps ?? [];
+    const mergeSteps = () => set({
+        steps: [],
+        instructions: [plan.instructions, ...steps.map((s) => `${s.title}\n${s.instructions}`)].filter(Boolean).join('\n\n'),
+    });
     return (
         <form className="card stack" aria-label="작업 계획" onSubmit={(e) => { e.preventDefault(); save(); }}>
             <Field label="실행 방식" hint="반복하는 일은 확정한 업무 흐름 버전을 그대로 실행할 수 있습니다.">
@@ -281,11 +303,20 @@ function PlanForm({project, itemId, initial, assignments, choices, disabled, onS
                     <option value="">담당자 선택</option>
                     {assignments.map((a) => <option key={a.id} value={a.id}>{a.displayName}{a.actorKind === 'human' ? ' (나)' : ''}</option>)}
                 </select></Field>
-            <Field label="작업 지침" optional hint="업무 설명과 완료 조건은 자동으로 함께 전달됩니다.">
+            {steps.length > 0 ? <fieldset className="stack tight">
+                <legend className="field-label">단계 ({steps.length}개, 단계마다 새 세션)</legend>
+                {steps.map((st, i) => (
+                    <Field key={i} label={`${i + 1}. ${st.title}`} hint={`결과물: ${st.outputs.map((o) => o.key).join(', ')}`}>
+                        <textarea value={st.instructions} rows={3} disabled={disabled}
+                                  onChange={(e) => set({steps: steps.map((x, j) => (j === i ? {...x, instructions: e.target.value} : x))})}/></Field>
+                ))}
+                <div><Button size="sm" variant="ghost" disabled={disabled} onClick={mergeSteps}>한 세션으로 합치기</Button></div>
+            </fieldset> : null}
+            <Field label="작업 지침" optional hint={steps.length > 0 ? '모든 단계에 공통으로 전달됩니다.' : '업무 설명과 완료 조건은 자동으로 함께 전달됩니다.'}>
                 <textarea value={plan.instructions} rows={4} disabled={disabled} onChange={(e) => set({instructions: e.target.value})}/></Field>
             <Field label="참고 자료" optional hint="읽어 볼 문서나 경로, 링크를 적으세요.">
                 <textarea value={plan.materials} rows={2} disabled={disabled} onChange={(e) => set({materials: e.target.value})}/></Field>
-            <fieldset className="stack tight">
+            {steps.length > 0 ? null : <fieldset className="stack tight">
                 <legend className="field-label">결과물</legend>
                 {plan.outputs.map((o, i) => (
                     <div key={i} className="row nowrap">
@@ -301,7 +332,7 @@ function PlanForm({project, itemId, initial, assignments, choices, disabled, onS
                 ))}
                 <div><Button size="sm" variant="ghost" icon={Plus} disabled={disabled}
                              onClick={() => set({outputs: [...plan.outputs, {key: '', type: 'markdown'}]})}>결과물 추가</Button></div>
-            </fieldset>
+            </fieldset>}
             </>}
             <ErrorBox error={action.error}/>
             <div className="form-actions">
@@ -430,6 +461,7 @@ function PlanProposal({project, itemId, assignments, disabled, onApplied}: {
                             <dt>결과물</dt><dd>{p.outputs.map((o) => `${o.key} (${t.outputType[o.type] ?? o.type})`).join(', ')}</dd>
                             {p.notes ? <><dt>근거·가정</dt><dd className="pre">{p.notes}</dd></> : null}
                         </dl>
+                        <PlanSteps steps={p.steps}/>
                         {latest.stale ? <p className="muted small">제안을 만든 뒤 업무 내용이 바뀌어 적용할 수 없습니다. 다시 요청하세요.</p> : null}
                         <div><Button size="sm" variant="primary" icon={Check} busy={action.busy} disabled={disabled || latest.stale}
                                      onClick={() => action.run(async () => {

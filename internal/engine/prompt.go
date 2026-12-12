@@ -16,6 +16,10 @@ import (
 // inputs are referenced by path only.
 const inlineLimit = 16 << 10
 
+// promptInputLimit is the largest input of a step pasted into its prompt.
+// Anything longer goes by path, so a step reads only the part it needs.
+const promptInputLimit = 2 << 10
+
 // instructionLayers is the assignment's frozen layers plus this task and
 // any rework feedback, in the spec §2.3 order.
 func instructionLayers(snap domain.AssignmentSnapshot, n *domain.Node, feedback []string) []domain.InstructionLayer {
@@ -121,8 +125,13 @@ func writeInputs(b *strings.Builder, dataDir string, manifest []ManifestEntry) {
 		}
 		path := filepath.Join(dataDir, filepath.FromSlash(m.Path))
 		fmt.Fprintf(b, "- %s (%s.%s, sha256 %s): %s\n", m.Name, m.FromStep, m.OutputKey, short(m.Hash), path)
-		if data, err := os.ReadFile(path); err == nil && len(data) <= inlineLimit && utf8.Valid(data) {
+		data, err := os.ReadFile(path)
+		switch {
+		case err != nil || !utf8.Valid(data):
+		case len(data) <= promptInputLimit:
 			fmt.Fprintf(b, "\n```\n%s\n```\n\n", strings.TrimRight(string(data), "\n"))
+		default:
+			fmt.Fprintf(b, "  (%d바이트. 길어서 경로만 전달합니다. 필요한 부분만 읽으세요)\n", len(data))
 		}
 	}
 	b.WriteString("\n")

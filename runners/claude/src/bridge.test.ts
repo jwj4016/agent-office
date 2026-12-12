@@ -339,3 +339,28 @@ test('a step cannot see or message other sessions', async () => {
     await h.done;
     assert.deepEqual(seen!.disallowedTools, ['ListAgents', 'SendMessage']);
 });
+
+test('a session stopped at its cap says so in plain words', async () => {
+    const h = harness(async function* () {
+        yield sys;
+        yield {type: 'result', subtype: 'error_max_turns', is_error: true, errors: [], usage: {input_tokens: 1, output_tokens: 1}, total_cost_usd: 0.1} as unknown as SDKMessage;
+    });
+    h.send({type: 'start', prompt: 'ping', maxTurns: 40, maxBudgetUsd: 3});
+    await h.done;
+    const done = h.events.at(-1)!.payload as {status: string; error: string};
+    assert.equal(done.status, 'failed');
+    assert.match(done.error, /턴 상한\(40회\)/);
+});
+
+test('a session passes its caps to the SDK', async () => {
+    let seen: Options | undefined;
+    const h = harness(async function* ({options}) {
+        seen = options;
+        yield sys;
+        yield result('ok');
+    });
+    h.send({type: 'start', prompt: 'ping', maxTurns: 40, maxBudgetUsd: 3});
+    await h.done;
+    assert.equal(seen!.maxTurns, 40);
+    assert.equal(seen!.maxBudgetUsd, 3);
+});

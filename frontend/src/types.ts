@@ -352,8 +352,10 @@ export type DeliveryFilter = { departmentId?: string; status?: string; limit?: n
 // With workflowVersionId the work runs that confirmed workflow version as it is.
 export type WorkPlan = {
     workItemId: string; projectId: string; assignmentId: string; instructions: string; materials: string;
-    outputs: WorkflowOutput[]; workflowVersionId: string; updatedAt: string;
+    outputs: WorkflowOutput[]; steps?: WorkPlanStep[]; workflowVersionId: string; updatedAt: string;
 };
+
+export type WorkPlanStep = { title: string; instructions: string; outputs: WorkflowOutput[]; uses: string[] | null };
 
 // The approval the last start was made under; valid while nothing changed since.
 export type StartApproval = { by: '' | 'user' | 'auto'; at: string; valid: boolean };
@@ -388,7 +390,7 @@ export type AIJob = {
     appliedAt: string; createdAt: string; updatedAt: string;
 };
 
-export type ProposedPlan = { assignmentId: string; instructions: string; materials: string; outputs: WorkflowOutput[]; notes: string };
+export type ProposedPlan = { assignmentId: string; instructions: string; materials: string; outputs: WorkflowOutput[]; notes: string; steps?: WorkPlanStep[] };
 
 // stale: the work changed after the proposal was made, so it cannot apply.
 export type PlanJobView = { job: AIJob; proposal?: ProposedPlan; stale: boolean };

@@ -20,7 +20,11 @@ const maxSharedFile = 50 << 20
 
 // maxDocumentsInline bounds the shared text pasted into a step's
 // instructions; longer material is given by path only.
-const maxDocumentsInline = 32 << 10
+const maxDocumentsInline = 6 << 10
+
+// maxDocumentInline is the longest single shared document pasted into a
+// step's instructions; longer ones go by path.
+const maxDocumentInline = 2 << 10
 
 // ShareArtifact copies a run result into the shared documents as a new
 // document or a new version of one. The copy is read-only and its hash is
@@ -218,8 +222,8 @@ func (e *Engine) WorkDocumentsSection(ctx context.Context, projectID, workItemID
 		switch {
 		case err != nil:
 			b.WriteString("(사본을 읽지 못했습니다. 경로의 파일을 확인하세요)\n")
-		case !utf8.Valid(data) || len(data) > budget:
-			b.WriteString("(내용이 길거나 텍스트가 아니어서 경로만 전달합니다)\n")
+		case !utf8.Valid(data) || len(data) > budget || len(data) > maxDocumentInline:
+			b.WriteString("(내용이 길거나 텍스트가 아니어서 경로만 전달합니다. 필요한 부분만 읽으세요)\n")
 		default:
 			budget -= len(data)
 			b.WriteString("````\n" + string(data) + "\n````\n")

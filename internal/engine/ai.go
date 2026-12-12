@@ -52,6 +52,13 @@ func (e *Engine) providerFor(ctx context.Context, snap domain.AssignmentSnapshot
 // snap: layered instructions with rework feedback, the prompt with inputs,
 // related conversation and workspace, and the output paths. It creates
 // the attempt's output folder.
+// A step's session stops at these, so one step cannot use up the provider's
+// limit. A step of the 2026-11-03 runs took at most 26 calls and $2.82.
+const (
+	stepMaxTurns     = 40
+	stepMaxBudgetUSD = 3.0
+)
+
 func (e *Engine) aiRequest(ctx context.Context, q querier, st *runState, n *domain.Node, snap domain.AssignmentSnapshot, a attemptRow, ws stepWorkspace, askable []domain.AssignmentSnapshot) (providers.StartRequest, error) {
 	dir := e.attemptDir(st.run.ProjectID, st.run.ID, a.ID)
 	if err := os.MkdirAll(filepath.Join(dir, "out"), 0o700); err != nil {
@@ -97,6 +104,7 @@ func (e *Engine) aiRequest(ctx context.Context, q querier, st *runState, n *doma
 	if n.Limits != nil && n.Limits.Timeout != "" {
 		req.Limits.Timeout, _ = time.ParseDuration(n.Limits.Timeout)
 	}
+	req.Limits.MaxTurns, req.Limits.MaxBudgetUSD = stepMaxTurns, stepMaxBudgetUSD
 	return req, nil
 }
 

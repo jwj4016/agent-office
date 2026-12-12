@@ -59,6 +59,10 @@ type OutputSpec struct {
 type Limits struct {
 	Timeout   time.Duration `json:"timeout"`
 	MaxTokens int           `json:"maxTokens"`
+	// MaxTurns and MaxBudgetUSD end a session that grows past them, where
+	// the provider can (Claude); 0 is no limit.
+	MaxTurns     int     `json:"maxTurns,omitempty"`
+	MaxBudgetUSD float64 `json:"maxBudgetUsd,omitempty"`
 }
 
 // Policy is the structured permission set for one attempt. Prompt text is

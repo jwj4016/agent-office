@@ -72,6 +72,13 @@ function inside(root: string, p: string): boolean {
     return rel === '' || (!rel.startsWith('..') && !isAbsolute(rel));
 }
 
+// capMessage says in plain words why a session stopped at its cap.
+export function capMessage(subtype: string, cmd: Pick<StartCommand, 'maxTurns' | 'maxBudgetUsd'>): string | undefined {
+    if (subtype === 'error_max_turns' && cmd.maxTurns) return `세션 턴 상한(${cmd.maxTurns}회)에 닿아 멈췄습니다. 업무를 나누거나 다시 시도하세요`;
+    if (subtype === 'error_max_budget_usd' && cmd.maxBudgetUsd) return `세션 비용 상한($${cmd.maxBudgetUsd})에 닿아 멈췄습니다. 업무를 나누거나 다시 시도하세요`;
+    return undefined;
+}
+
 const isolatedTools = ['ListAgents', 'SendMessage'];
 
 const fileWriteTools = new Set(['Write', 'Edit', 'MultiEdit', 'NotebookEdit']);
@@ -327,7 +334,7 @@ export function runBridge({input, output, query, log = () => {}}: BridgeIO): Pro
                         if (msg.subtype === 'success' && !msg.is_error) {
                             write('completed', {status: 'succeeded', text: msg.result || lastText});
                         } else {
-                            const error = msg.subtype === 'success' ? msg.result : msg.errors.join('; ') || msg.subtype;
+                            const error = msg.subtype === 'success' ? msg.result : capMessage(msg.subtype, cmd) ?? (msg.errors.join('; ') || msg.subtype);
                             write('completed', {status: 'failed', error});
                         }
                         break;

@@ -3,6 +3,7 @@ package domain
 import (
 	"encoding/json"
 	"slices"
+	"strconv"
 )
 
 // Department statuses.
@@ -190,15 +191,33 @@ const DefaultJudgeFanout = 5
 // With WorkflowVersionID the work runs that confirmed version of one of
 // the service's workflows as it is, for repeated work (plan §4.6).
 type WorkPlan struct {
-	WorkItemID        string   `json:"workItemId"`
-	ProjectID         string   `json:"projectId"`
-	AssignmentID      string   `json:"assignmentId"`
-	Instructions      string   `json:"instructions"`
-	Materials         string   `json:"materials"`
-	Outputs           []Output `json:"outputs"`
-	WorkflowVersionID string   `json:"workflowVersionId"`
-	UpdatedAt         string   `json:"updatedAt"`
+	WorkItemID   string   `json:"workItemId"`
+	ProjectID    string   `json:"projectId"`
+	AssignmentID string   `json:"assignmentId"`
+	Instructions string   `json:"instructions"`
+	Materials    string   `json:"materials"`
+	Outputs      []Output `json:"outputs"`
+	// Steps split the work into sessions of its own; Outputs then lists
+	// every step's outputs. Empty runs the plan as one session.
+	Steps             []WorkPlanStep `json:"steps"`
+	WorkflowVersionID string         `json:"workflowVersionId"`
+	UpdatedAt         string         `json:"updatedAt"`
 }
+
+// WorkPlanStep is one session of a split plan. Uses names earlier steps'
+// output keys it is handed; empty means the step just before it.
+type WorkPlanStep struct {
+	Title        string   `json:"title"`
+	Instructions string   `json:"instructions"`
+	Outputs      []Output `json:"outputs"`
+	Uses         []string `json:"uses"`
+}
+
+// MaxPlanSteps bounds how many sessions a plan is split into.
+const MaxPlanSteps = 5
+
+// PlanStepID is the workflow step id of a plan's i-th step (from 0).
+func PlanStepID(i int) string { return "step-" + strconv.Itoa(i+1) }
 
 // WorkStepID is the id of the single step in a work item's workflow.
 const WorkStepID = "work"

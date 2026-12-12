@@ -7,7 +7,6 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"agent-office/internal/domain"
 	"agent-office/internal/storage"
 )
 
@@ -69,21 +68,23 @@ func (e *Engine) previousWorkResult(ctx context.Context, projectID, workItemID s
 		return ""
 	}
 	var b strings.Builder
-	for _, a := range d.Step(domain.WorkStepID).Artifacts {
-		if a.Validity != "valid" {
-			continue
-		}
-		c, err := e.ReadArtifact(ctx, projectID, a.ID)
-		if err != nil || c.Binary {
-			continue
-		}
-		b.WriteString("### " + a.OutputKey + "\n" + c.Content + "\n\n")
-		if b.Len() > maxPreviousResult {
-			cut := b.String()[:maxPreviousResult]
-			for !utf8.ValidString(cut) { // do not split a character
-				cut = cut[:len(cut)-1]
+	for _, st := range d.Steps {
+		for _, a := range st.Artifacts {
+			if a.Validity != "valid" {
+				continue
 			}
-			return cut + "\n…(이하 생략)"
+			c, err := e.ReadArtifact(ctx, projectID, a.ID)
+			if err != nil || c.Binary {
+				continue
+			}
+			b.WriteString("### " + a.OutputKey + "\n" + c.Content + "\n\n")
+			if b.Len() > maxPreviousResult {
+				cut := b.String()[:maxPreviousResult]
+				for !utf8.ValidString(cut) { // do not split a character
+					cut = cut[:len(cut)-1]
+				}
+				return cut + "\n…(이하 생략)"
+			}
 		}
 	}
 	return strings.TrimSpace(b.String())

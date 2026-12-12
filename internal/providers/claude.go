@@ -73,6 +73,9 @@ type bridgeStart struct {
 	CheckCommand []string `json:"checkCommand,omitempty"`
 	// ReplyOnly runs one answer with no tools and no working-session prompt.
 	ReplyOnly bool `json:"replyOnly,omitempty"`
+	// MaxTurns and MaxBudgetUSD end a session that grows past them.
+	MaxTurns     int     `json:"maxTurns,omitempty"`
+	MaxBudgetUSD float64 `json:"maxBudgetUsd,omitempty"`
 }
 
 type bridgeLine struct {
@@ -109,6 +112,7 @@ func (c *ClaudeBridge) Start(ctx context.Context, req StartRequest) (Session, er
 		Type: "start", Prompt: req.Prompt, Instructions: req.Instructions, Cwd: req.Workspace,
 		Model: req.Model, AllowedTools: c.AllowedTools, AskApproval: req.Policy.AskApproval, WritableDirs: req.WritableDirs,
 		ReadOnlyCwd: req.Policy.Sandbox == "read-only", ReadableDirs: req.ReadableDirs, Plugins: req.Plugins, CheckCommand: req.CheckCommand, ReplyOnly: req.ReplyOnly,
+		MaxTurns: req.Limits.MaxTurns, MaxBudgetUSD: req.Limits.MaxBudgetUSD,
 	}); err != nil {
 		p.stop(time.Second)
 		return nil, fmt.Errorf("claude: send start: %w", err)
